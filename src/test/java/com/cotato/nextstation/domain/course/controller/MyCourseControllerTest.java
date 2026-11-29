@@ -78,7 +78,7 @@ class MyCourseControllerTest {
                         List.of(new LineSummaryResponse(1L, "1호선", LineCode.LINE_1),
                                 new LineSummaryResponse(6L, "6호선", LineCode.LINE_6)),
                         List.of(new MyCourseCardResponse(7L, "보문역 환승여행 코스", 6L, "보문역",
-                                new LineSummaryResponse(6L, "6호선", LineCode.LINE_6), true)),
+                                new LineSummaryResponse(6L, "6호선", LineCode.LINE_6), null, true)),
                         null, false));
 
         mockMvc.perform(get("/api/v1/members/me/courses").header("Authorization", "Bearer " + TOKEN))

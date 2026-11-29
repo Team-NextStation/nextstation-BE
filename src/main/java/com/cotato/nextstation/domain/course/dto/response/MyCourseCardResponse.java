@@ -24,6 +24,9 @@ public record MyCourseCardResponse(
                 nullable = true)
         LineSummaryResponse line,
 
+        @Schema(description = "역 스탬프 이미지 URL. 아직 준비되지 않은 역이면 null", nullable = true)
+        String imageUrl,
+
         @Schema(description = "여행 완료 여부. 완료한 코스는 스탬프가 채워진 모양으로 표시한다", example = "true")
         boolean isCompleted
 ) {
