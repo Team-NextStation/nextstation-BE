@@ -257,14 +257,17 @@ class MemberControllerTest {
                 Jwts.claims().subject("1").add("purpose", "ACCESS").build());
         given(memberStampQueryService.getMemberStamps(1L, 2L)).willReturn(new MemberStampListResponse(
                 1, List.of(new MemberStampResponse(6L, "보문역",
-                        new LineSummaryResponse(6L, "6호선", LineCode.LINE_6), null))));
+                        new LineSummaryResponse(6L, "6호선", LineCode.LINE_6),
+                        "https://nextstation-images.s3.ap-northeast-2.amazonaws.com/images/static/stamps/6.svg"))));
 
         // when & then
         mockMvc.perform(get("/api/v1/members/2/stamps").header("Authorization", "Bearer " + TOKEN))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.stampCount").value(1))
                 .andExpect(jsonPath("$.data.stamps[0].stationId").value(6L))
-                .andExpect(jsonPath("$.data.stamps[0].stationName").value("보문역"));
+                .andExpect(jsonPath("$.data.stamps[0].stationName").value("보문역"))
+                .andExpect(jsonPath("$.data.stamps[0].imageUrl").value(
+                        "https://nextstation-images.s3.ap-northeast-2.amazonaws.com/images/static/stamps/6.svg"));
     }
 
     @Test

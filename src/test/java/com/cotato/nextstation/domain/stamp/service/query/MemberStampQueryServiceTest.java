@@ -146,6 +146,24 @@ class MemberStampQueryServiceTest {
     }
 
     @Test
+    @DisplayName("역 스탬프 이미지가 있으면 그 URL을 그대로 응답에 담는다")
+    void getMemberStamps_withImageUrl() {
+        // given
+        VisitedStationView view = stampView(6L, "보문역", 6L, "6호선", LineCode.LINE_6);
+        given(view.getImageUrl()).willReturn("https://nextstation-images.s3.ap-northeast-2.amazonaws.com/images/static/stamps/6.svg");
+        given(memberExistenceQueryService.existsMember(2L)).willReturn(true);
+        given(memberStampRepository.findVisitedStationsByMemberId(2L)).willReturn(List.of(view));
+
+        // when
+        MemberStampListResponse response = memberStampQueryService.getMemberStamps(1L, 2L);
+
+        // then
+        assertThat(response.stamps()).containsExactly(
+                new MemberStampResponse(6L, "보문역", new LineSummaryResponse(6L, "6호선", LineCode.LINE_6),
+                        "https://nextstation-images.s3.ap-northeast-2.amazonaws.com/images/static/stamps/6.svg"));
+    }
+
+    @Test
     @DisplayName("조회자와 상대 사이에 차단 관계가 있으면 조회 없이 빈 목록을 반환한다")
     void getMemberStamps_blocked_returnsEmptyList() {
         // given: 차단 안내는 프로필 카드(OtherMemberProfileResponse.blocked)에서만 노출하고,
