@@ -47,13 +47,4 @@ public class Line extends BaseEntity {
         this.name = code.getDisplayName();
         this.code = code;
     }
-
-    public void assignDisplayInfo(String iconImageUrl, String disabledStampImageUrl, String badgeLabel,
-                                   String darkColor, String lightColor) {
-        this.iconImageUrl = iconImageUrl;
-        this.disabledStampImageUrl = disabledStampImageUrl;
-        this.badgeLabel = badgeLabel;
-        this.darkColor = darkColor;
-        this.lightColor = lightColor;
-    }
 }

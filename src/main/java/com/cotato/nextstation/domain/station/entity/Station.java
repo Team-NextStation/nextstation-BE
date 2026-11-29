@@ -52,8 +52,4 @@ public class Station extends BaseEntity {
         this.description = description;
         this.todo = todo;
     }
-
-    public void updateImageUrl(String imageUrl) {
-        this.imageUrl = imageUrl;
-    }
 }
