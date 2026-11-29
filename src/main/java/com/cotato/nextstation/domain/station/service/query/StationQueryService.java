@@ -5,6 +5,7 @@ import com.cotato.nextstation.domain.place.service.query.PlaceInfoQueryService;
 import com.cotato.nextstation.domain.place.service.query.PlaceQueryService;
 import com.cotato.nextstation.domain.station.converter.LineConverter;
 import com.cotato.nextstation.domain.station.converter.StationConverter;
+import com.cotato.nextstation.domain.station.dto.response.DrawableStationsByLineResponse;
 import com.cotato.nextstation.domain.station.dto.response.LineDetailResponse;
 import com.cotato.nextstation.domain.station.dto.response.StationPlaceCategoryResponse;
 import com.cotato.nextstation.domain.station.dto.response.StationPlacesResponse;
@@ -219,6 +220,11 @@ public class StationQueryService {
     // code 기준으로 캐싱해두고, 다른 응답의 line.code와 매칭해서 배지/아이콘을 그리는 원본으로 쓴다.
     public List<LineDetailResponse> getAllLines() {
         return lineConverter.toDetailResponses(lineRepository.findAllByOrderByIdAsc());
+    }
+
+    // 뽑기 대상 역을 대표 노선별로 묶어 전부 반환한다.
+    public List<DrawableStationsByLineResponse> getDrawableStationsByLine() {
+        return stationConverter.toDrawableStationsByLine(stationRepository.findAllDrawableWithLine());
     }
 
     public LineSummaryResponse getLine(Long stationId) {

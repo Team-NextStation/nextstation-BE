@@ -1,6 +1,7 @@
 package com.cotato.nextstation.domain.station.controller;
 
 import com.cotato.nextstation.domain.place.enums.PlaceTagName;
+import com.cotato.nextstation.domain.station.dto.response.DrawableStationsByLineResponse;
 import com.cotato.nextstation.domain.station.dto.response.LineDetailResponse;
 import com.cotato.nextstation.domain.station.dto.response.StationPlacesResponse;
 import com.cotato.nextstation.domain.station.dto.response.StationSummaryResponse;
@@ -106,5 +107,25 @@ public class StationController {
     @GetMapping("/lines")
     public CommonResponse<List<LineDetailResponse>> getLines() {
         return CommonResponse.success(stationQueryService.getAllLines());
+    }
+
+    @Operation(
+            summary = "노선별 뽑기 대상 역 목록 조회",
+            description = """
+                    뽑기 대상 역 전체를 대표 노선별로 묶어 반환한다.
+                    화면에 보여줄 노선/역을 서버가 미리 정해두지 않고 DB 상태 그대로가 필요한 화면에서 쓴다.
+                    - 둘러보기 화면(`GET /api/v1/explore/*`)의 노선 칩/역 목록과는 다르다. "칩으로 보여줄
+                      노선을 1~9호선으로 고정"하고 "공개 코스가 있는지"까지 함께 판단하는 화면 전용 응답이고,
+                      여긴 그런 기준 없이 뽑기 대상 역을 있는 그대로 전부 내려준다.
+                    - 새 노선이 뽑기 대상으로 추가되면 코드 변경 없이 이 응답에 자동으로 포함된다.
+                    - 노선은 id 오름차순, 노선 안 역은 역명 가나다순이다.
+                    """
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "조회 성공"),
+    })
+    @GetMapping("/drawable")
+    public CommonResponse<List<DrawableStationsByLineResponse>> getDrawableStations() {
+        return CommonResponse.success(stationQueryService.getDrawableStationsByLine());
     }
 }
