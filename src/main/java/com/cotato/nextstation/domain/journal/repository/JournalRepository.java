@@ -82,7 +82,7 @@ public interface JournalRepository extends JpaRepository<Journal, Long> {
     // (findMyJournalCards와 같은 기법). 완주 당시 스탬프라 코스가 이후 삭제됐을 수 있고,
     // 스탬프 개수만큼 개별 조회하면 코스 하나만 삭제돼도(또는 그냥 N+1로도) 전체가 영향받으므로
     // 삭제 여부와 무관하게 한 번에 가져온다.
-    @Query(value = "SELECT c.id AS courseId, c.name AS name, s.station_name AS stationName, " +
+    @Query(value = "SELECT c.id AS courseId, c.name AS name, s.station_name AS stationName, s.image_url AS imageUrl, " +
             "l.id AS lineId, l.name AS lineName, l.code AS lineCode " +
             "FROM course c " +
             "JOIN station s ON s.id = c.station_id " +
@@ -103,6 +103,7 @@ public interface JournalRepository extends JpaRepository<Journal, Long> {
         Long getCourseId();
         String getName();
         String getStationName();
+        String getImageUrl();
         Long getLineId();
         String getLineName();
         LineCode getLineCode();
