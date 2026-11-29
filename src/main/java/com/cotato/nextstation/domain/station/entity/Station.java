@@ -34,6 +34,10 @@ public class Station extends BaseEntity {
 
     private String todo;
 
+    // 역별 스탬프 이미지. 뽑기 대상으로 지정된 역만 값이 채워진다.
+    @Column(name = "image_url")
+    private String imageUrl;
+
     @Builder
     private Station(String stationName, String description, boolean isDrawable, String todo) {
         this.stationName = stationName;

@@ -1,6 +1,8 @@
 package com.cotato.nextstation.domain.station.controller;
 
 import com.cotato.nextstation.domain.place.enums.PlaceTagName;
+import com.cotato.nextstation.domain.station.dto.response.DrawableStationsByLineResponse;
+import com.cotato.nextstation.domain.station.dto.response.LineDetailResponse;
 import com.cotato.nextstation.domain.station.dto.response.StationPlacesResponse;
 import com.cotato.nextstation.domain.station.dto.response.StationSummaryResponse;
 import com.cotato.nextstation.domain.station.service.query.StationQueryService;
@@ -87,5 +89,43 @@ public class StationController {
             @EnumNames(value = PlaceTagName.class, message = "존재하지 않는 여행 스타일입니다.")
             List<String> travelStyles) {
         return CommonResponse.success(stationQueryService.getStationPlaces(stationId, travelStyles));
+    }
+
+    @Operation(
+            summary = "전체 노선 목록 조회",
+            description = """
+                    서비스가 다루는 전체 노선을 id 오름차순으로 반환한다(현재는 데이터 생성 순서상 1~9호선 → 기타 노선이지만,
+                    정렬이 보장된 규칙은 아니다). 코스가 등록돼 있는지와
+                    무관하게 전체 노선이 내려가므로, 프론트는 앱 시작 시 이 응답을 한 번 받아
+                    `code` 기준으로 캐싱해두고, 다른 API의 `line.code`와 매칭해서 배지 색·아이콘을 그리면 된다.
+                    색상/아이콘이 아직 준비되지 않은 노선은 해당 필드가 null로 내려간다.
+                    """
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "조회 성공"),
+    })
+    @GetMapping("/lines")
+    public CommonResponse<List<LineDetailResponse>> getLines() {
+        return CommonResponse.success(stationQueryService.getAllLines());
+    }
+
+    @Operation(
+            summary = "노선별 뽑기 대상 역 목록 조회",
+            description = """
+                    뽑기 대상 역 전체를 대표 노선별로 묶어 반환한다.
+                    화면에 보여줄 노선/역을 서버가 미리 정해두지 않고 DB 상태 그대로가 필요한 화면에서 쓴다.
+                    - 둘러보기 화면(`GET /api/v1/explore/*`)의 노선 칩/역 목록과는 다르다. "칩으로 보여줄
+                      노선을 1~9호선으로 고정"하고 "공개 코스가 있는지"까지 함께 판단하는 화면 전용 응답이고,
+                      여긴 그런 기준 없이 뽑기 대상 역을 있는 그대로 전부 내려준다.
+                    - 새 노선이 뽑기 대상으로 추가되면 코드 변경 없이 이 응답에 자동으로 포함된다.
+                    - 노선은 id 오름차순, 노선 안 역은 역명 가나다순이다.
+                    """
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "조회 성공"),
+    })
+    @GetMapping("/drawable")
+    public CommonResponse<List<DrawableStationsByLineResponse>> getDrawableStations() {
+        return CommonResponse.success(stationQueryService.getDrawableStationsByLine());
     }
 }

@@ -1,5 +1,6 @@
 package com.cotato.nextstation.domain.station.converter;
 
+import com.cotato.nextstation.domain.station.dto.response.LineDetailResponse;
 import com.cotato.nextstation.domain.station.dto.response.LineSummaryResponse;
 import com.cotato.nextstation.domain.station.entity.Line;
 import com.cotato.nextstation.domain.station.repository.StationLineRepository.StationLineView;
@@ -22,6 +23,20 @@ public class LineConverter {
     public List<LineSummaryResponse> toSummaryResponses(List<Line> lines) {
         return lines.stream()
                 .map(this::toSummaryResponse)
+                .toList();
+    }
+
+    // 전체 노선 목록 조회용. 배지/아이콘 등 무거운 메타데이터는 이 응답에만 담고,
+    // 재사용되는 LineSummaryResponse에는 담지 않는다.
+    public LineDetailResponse toDetailResponse(Line line) {
+        return new LineDetailResponse(line.getId(), line.getCode(), line.getName(),
+                line.getBadgeLabel(), line.getDarkColor(), line.getLightColor(),
+                line.getIconImageUrl(), line.getDisabledStampImageUrl());
+    }
+
+    public List<LineDetailResponse> toDetailResponses(List<Line> lines) {
+        return lines.stream()
+                .map(this::toDetailResponse)
                 .toList();
     }
 }

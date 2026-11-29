@@ -5,15 +5,20 @@ import com.cotato.nextstation.domain.place.service.query.PlaceInfoQueryService;
 import com.cotato.nextstation.domain.place.service.query.PlaceQueryService;
 import com.cotato.nextstation.domain.station.converter.LineConverter;
 import com.cotato.nextstation.domain.station.converter.StationConverter;
+import com.cotato.nextstation.domain.station.dto.response.DrawableStationsByLineResponse;
+import com.cotato.nextstation.domain.station.dto.response.LineDetailResponse;
 import com.cotato.nextstation.domain.station.dto.response.StationPlaceCategoryResponse;
 import com.cotato.nextstation.domain.station.dto.response.StationSummaryResponse;
+import com.cotato.nextstation.domain.station.entity.Line;
 import com.cotato.nextstation.domain.station.entity.Station;
 import com.cotato.nextstation.domain.station.dto.response.LineSummaryResponse;
 import com.cotato.nextstation.domain.station.entity.LineCode;
+import com.cotato.nextstation.domain.station.repository.LineRepository;
 import com.cotato.nextstation.domain.station.repository.StationLineRepository.StationLineView;
 import com.cotato.nextstation.domain.station.repository.StationLineRepository;
 import com.cotato.nextstation.domain.station.exception.StationErrorCode;
 import com.cotato.nextstation.domain.station.repository.StationRepository;
+import com.cotato.nextstation.domain.station.repository.StationRepository.DrawableStationView;
 import com.cotato.nextstation.global.exception.CustomException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -52,6 +57,8 @@ class StationQueryServiceTest {
     @Mock
     private StationLineRepository stationLineRepository;
     @Mock
+    private LineRepository lineRepository;
+    @Mock
     private PlaceQueryService placeQueryService;
     @Mock
     private PlaceInfoQueryService placeInfoQueryService;
@@ -60,6 +67,30 @@ class StationQueryServiceTest {
     // 노선 요약 변환은 단순 매핑이라 실제 구현을 그대로 쓴다
     @Spy
     private LineConverter lineConverter = new LineConverter();
+
+    private Line line(Long id, LineCode code, String iconImageUrl, String disabledStampImageUrl,
+                       String badgeLabel, String darkColor, String lightColor) {
+        Line line = Line.of(code);
+        ReflectionTestUtils.setField(line, "id", id);
+        ReflectionTestUtils.setField(line, "iconImageUrl", iconImageUrl);
+        ReflectionTestUtils.setField(line, "disabledStampImageUrl", disabledStampImageUrl);
+        ReflectionTestUtils.setField(line, "badgeLabel", badgeLabel);
+        ReflectionTestUtils.setField(line, "darkColor", darkColor);
+        ReflectionTestUtils.setField(line, "lightColor", lightColor);
+        return line;
+    }
+
+    // 테스트에서는 stationConverter를 모킹해 views를 그대로 넘기는지만 확인하므로, 이 getter들은
+    // 실제로 호출되지 않는다(호출 여부는 StationConverterTest가 따로 검증한다). lenient로 과잉 스터빙 경고를 피한다.
+    private DrawableStationView drawableStationView(Long stationId, String stationName, Long lineId, LineCode lineCode) {
+        DrawableStationView view = mock(DrawableStationView.class);
+        lenient().when(view.getStationId()).thenReturn(stationId);
+        lenient().when(view.getStationName()).thenReturn(stationName);
+        lenient().when(view.getLineId()).thenReturn(lineId);
+        lenient().when(view.getLineName()).thenReturn(lineCode.getDisplayName());
+        lenient().when(view.getLineCode()).thenReturn(lineCode);
+        return view;
+    }
 
     private StationLineView lineView(Long stationId, LineCode lineCode) {
         StationLineView view = mock(StationLineView.class);
@@ -489,6 +520,60 @@ class StationQueryServiceTest {
         assertThat(selectedIds).hasSize(3);
         assertThat(selectedIds).contains(31L, 32L);
         assertThat(selectedIds).anyMatch(id -> List.of(41L, 42L, 43L).contains(id));
+    }
+
+    @Test
+    @DisplayName("전체 노선 목록은 코스 등록 여부를 조회하지 않고 저장소 결과 전체를 순서 그대로 변환한다")
+    void getAllLines_returnsAllLinesFromRepositoryInOrder() {
+        // given: 메타데이터가 준비된 노선과 아직 준비되지 않은(null) 노선을 함께 둔다
+        Line line1 = line(1L, LineCode.LINE_1, "icon-1", "disabled-1", "1", "#111111", "#eeeeee");
+        Line line18 = line(18L, LineCode.UI_SINSEOL, null, null, null, null, null);
+        given(lineRepository.findAllByOrderByIdAsc()).willReturn(List.of(line1, line18));
+
+        // when
+        List<LineDetailResponse> result = stationQueryService.getAllLines();
+
+        // then: 순서와 값 모두 저장소 결과 그대로다 (크기/포함 여부가 아니라 정확한 순서로 검증)
+        assertThat(result).containsExactly(
+                new LineDetailResponse(1L, LineCode.LINE_1, "1호선", "1", "#111111", "#eeeeee", "icon-1", "disabled-1"),
+                new LineDetailResponse(18L, LineCode.UI_SINSEOL, "우이신설선", null, null, null, null, null));
+    }
+
+    @Test
+    @DisplayName("전체 노선 목록이 비어 있으면 빈 목록을 반환한다")
+    void getAllLines_empty() {
+        // given
+        given(lineRepository.findAllByOrderByIdAsc()).willReturn(List.of());
+
+        // when
+        List<LineDetailResponse> result = stationQueryService.getAllLines();
+
+        // then
+        assertThat(result).isEmpty();
+    }
+
+    @Test
+    @DisplayName("노선별 뽑기 대상 역 목록은 저장소가 내려준 결과를 그대로 컨버터에 전달한다")
+    void getDrawableStationsByLine_passesRepositoryResultToConverter() {
+        // given
+        List<DrawableStationView> views = List.of(
+                drawableStationView(55L, "남영역", 1L, LineCode.LINE_1),
+                drawableStationView(123L, "보문역", 6L, LineCode.LINE_6));
+        given(stationRepository.findAllDrawableWithLine()).willReturn(views);
+
+        List<DrawableStationsByLineResponse> expected = List.of(
+                new DrawableStationsByLineResponse(1L, LineCode.LINE_1, "1호선",
+                        List.of(new DrawableStationsByLineResponse.StationItem(55L, "남영역"))),
+                new DrawableStationsByLineResponse(6L, LineCode.LINE_6, "6호선",
+                        List.of(new DrawableStationsByLineResponse.StationItem(123L, "보문역"))));
+        given(stationConverter.toDrawableStationsByLine(views)).willReturn(expected);
+
+        // when
+        List<DrawableStationsByLineResponse> result = stationQueryService.getDrawableStationsByLine();
+
+        // then
+        assertThat(result).isEqualTo(expected);
+        verify(stationConverter).toDrawableStationsByLine(views);
     }
 
 }

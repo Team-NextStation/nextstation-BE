@@ -1,5 +1,6 @@
 package com.cotato.nextstation.domain.station.repository;
 
+import com.cotato.nextstation.domain.station.entity.LineCode;
 import com.cotato.nextstation.domain.station.entity.Station;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -47,4 +48,22 @@ public interface StationRepository extends JpaRepository<Station, Long> {
 
     // 랜덤뽑기 대상(뽑기 역 50개) 조회
     List<Station> findByIsDrawableTrue();
+
+    // 뽑기 대상 역을 대표 노선과 함께 전부 조회한다.
+    // 뽑기 대상 역은 assignAsDrawable()로만 지정되고 그때 drawLine이 항상 같이 채워지므로 INNER JOIN으로 충분하다.
+    @Query("SELECT s.id AS stationId, s.stationName AS stationName, " +
+            "l.id AS lineId, l.name AS lineName, l.code AS lineCode " +
+            "FROM Station s " +
+            "JOIN s.drawLine l " +
+            "WHERE s.isDrawable = true " +
+            "ORDER BY l.id, s.stationName")
+    List<DrawableStationView> findAllDrawableWithLine();
+
+    interface DrawableStationView {
+        Long getStationId();
+        String getStationName();
+        Long getLineId();
+        String getLineName();
+        LineCode getLineCode();
+    }
 }

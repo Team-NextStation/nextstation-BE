@@ -61,7 +61,7 @@ class StampCourseControllerTest {
                 Jwts.claims().subject("1").add("purpose", "ACCESS").build());
 
         LineSummaryResponse line = new LineSummaryResponse(1L, "1호선", LineCode.LINE_1);
-        StampResponse stamp = new StampResponse(573L, "제기동역", line);
+        StampResponse stamp = new StampResponse(573L, "제기동역", line, null);
         MyStampListResponse response = new MyStampListResponse(1, List.of(stamp));
         given(memberStampQueryService.getMyStamps(1L)).willReturn(response);
 
@@ -90,7 +90,7 @@ class StampCourseControllerTest {
 
         LineSummaryResponse line = new LineSummaryResponse(1L, "1호선", LineCode.LINE_1);
         MyStampDetailResponse response = new MyStampDetailResponse(
-                5L, "제기동역", line, LocalDateTime.of(2026, 3, 2, 14, 20), 42L);
+                5L, "제기동역", line, null, LocalDateTime.of(2026, 3, 2, 14, 20), 42L);
         given(memberStampQueryService.getMyStampDetail(1L, 5L)).willReturn(response);
 
         // when & then

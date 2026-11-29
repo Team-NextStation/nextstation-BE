@@ -198,7 +198,7 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
     // 재필터링하면 서버가 계산한 hasNext/커서와도 어긋난다. 환승역 코스가 대표 아닌 호선 탭에서
     // 안 보이는 것(예: 동묘앞역 코스가 6호선 탭엔 안 뜸)은 감수하기로 함(design-decisions.md 참고).
     @Query("SELECT c.id AS courseId, c.name AS name, c.createdAt AS createdAt, " +
-            "s.id AS stationId, s.stationName AS stationName, " +
+            "s.id AS stationId, s.stationName AS stationName, s.imageUrl AS imageUrl, " +
             "l.id AS lineId, l.name AS lineName, l.code AS lineCode " +
             "FROM Course c " +
             "JOIN Station s ON s.id = c.stationId " +
@@ -214,7 +214,7 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
 
     // 다음 페이지. 생성 시각이 같을 수 있어 id를 tie-breaker로 함께 비교한다.
     @Query("SELECT c.id AS courseId, c.name AS name, c.createdAt AS createdAt, " +
-            "s.id AS stationId, s.stationName AS stationName, " +
+            "s.id AS stationId, s.stationName AS stationName, s.imageUrl AS imageUrl, " +
             "l.id AS lineId, l.name AS lineName, l.code AS lineCode " +
             "FROM Course c " +
             "JOIN Station s ON s.id = c.stationId " +
@@ -564,6 +564,7 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
         LocalDateTime getCreatedAt();
         Long getStationId();
         String getStationName();
+        String getImageUrl();
         Long getLineId();
         String getLineName();
         LineCode getLineCode();

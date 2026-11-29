@@ -23,6 +23,9 @@ public record UncompletedJournalListResponse(
             @Schema(description = "역의 대표 호선 (없으면 null)")
             LineSummaryResponse line,
 
+            @Schema(description = "역 스탬프 이미지 URL. 아직 준비되지 않은 역이면 null", nullable = true)
+            String imageUrl,
+
             @Schema(description = "코스 이름", example = "철길 따라 은주랑 같이 다녀온 여행")
             String courseName,
 

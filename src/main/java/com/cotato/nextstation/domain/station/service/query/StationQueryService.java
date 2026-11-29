@@ -5,12 +5,15 @@ import com.cotato.nextstation.domain.place.service.query.PlaceInfoQueryService;
 import com.cotato.nextstation.domain.place.service.query.PlaceQueryService;
 import com.cotato.nextstation.domain.station.converter.LineConverter;
 import com.cotato.nextstation.domain.station.converter.StationConverter;
+import com.cotato.nextstation.domain.station.dto.response.DrawableStationsByLineResponse;
+import com.cotato.nextstation.domain.station.dto.response.LineDetailResponse;
 import com.cotato.nextstation.domain.station.dto.response.StationPlaceCategoryResponse;
 import com.cotato.nextstation.domain.station.dto.response.StationPlacesResponse;
 import com.cotato.nextstation.domain.station.dto.response.LineSummaryResponse;
 import com.cotato.nextstation.domain.station.dto.response.StationSummaryResponse;
 import com.cotato.nextstation.domain.station.entity.Station;
 import com.cotato.nextstation.domain.station.exception.StationErrorCode;
+import com.cotato.nextstation.domain.station.repository.LineRepository;
 import com.cotato.nextstation.domain.station.repository.StationLineRepository;
 import com.cotato.nextstation.domain.station.repository.StationLineRepository.StationLineView;
 import com.cotato.nextstation.domain.station.repository.StationRepository;
@@ -47,6 +50,7 @@ public class StationQueryService {
 
     private final StationRepository stationRepository;
     private final StationLineRepository stationLineRepository;
+    private final LineRepository lineRepository;
     private final PlaceQueryService placeQueryService;
     private final PlaceInfoQueryService placeInfoQueryService;
     private final StationConverter stationConverter;
@@ -210,6 +214,17 @@ public class StationQueryService {
     public Map<Long, String> getStationNames(Collection<Long> stationIds) {
         return stationRepository.findAllById(stationIds).stream()
                 .collect(Collectors.toMap(Station::getId, Station::getStationName));
+    }
+
+    // 전체 노선 목록. 코스 유무와 무관하게 전부 내려준다 - 프론트가 앱 시작 시 한 번 받아
+    // code 기준으로 캐싱해두고, 다른 응답의 line.code와 매칭해서 배지/아이콘을 그리는 원본으로 쓴다.
+    public List<LineDetailResponse> getAllLines() {
+        return lineConverter.toDetailResponses(lineRepository.findAllByOrderByIdAsc());
+    }
+
+    // 뽑기 대상 역을 대표 노선별로 묶어 전부 반환한다.
+    public List<DrawableStationsByLineResponse> getDrawableStationsByLine() {
+        return stationConverter.toDrawableStationsByLine(stationRepository.findAllDrawableWithLine());
     }
 
     public LineSummaryResponse getLine(Long stationId) {
