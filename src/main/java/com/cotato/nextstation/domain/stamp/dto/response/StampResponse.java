@@ -13,6 +13,9 @@ public record StampResponse(
         String stationName,
 
         @Schema(description = "소속 노선. 뽑기 대상이 아닌 역이면 null일 수 있다.")
-        LineSummaryResponse line
+        LineSummaryResponse line,
+
+        @Schema(description = "역 스탬프 이미지 URL. 아직 준비되지 않은 역이면 null이다.", nullable = true)
+        String imageUrl
 ) {
 }

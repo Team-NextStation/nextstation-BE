@@ -257,7 +257,7 @@ class MemberControllerTest {
                 Jwts.claims().subject("1").add("purpose", "ACCESS").build());
         given(memberStampQueryService.getMemberStamps(1L, 2L)).willReturn(new MemberStampListResponse(
                 1, List.of(new MemberStampResponse(6L, "보문역",
-                        new LineSummaryResponse(6L, "6호선", LineCode.LINE_6)))));
+                        new LineSummaryResponse(6L, "6호선", LineCode.LINE_6), null))));
 
         // when & then
         mockMvc.perform(get("/api/v1/members/2/stamps").header("Authorization", "Bearer " + TOKEN))

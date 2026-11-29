@@ -142,7 +142,7 @@ class MemberStampQueryServiceTest {
         // then
         assertThat(response.stampCount()).isEqualTo(1);
         assertThat(response.stamps()).containsExactly(
-                new MemberStampResponse(6L, "보문역", new LineSummaryResponse(6L, "6호선", LineCode.LINE_6)));
+                new MemberStampResponse(6L, "보문역", new LineSummaryResponse(6L, "6호선", LineCode.LINE_6), null));
     }
 
     @Test

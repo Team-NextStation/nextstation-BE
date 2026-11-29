@@ -66,6 +66,7 @@ public class StampCommandService {
                 memberStamp.getId(),
                 station.getId(),
                 station.getStationName(),
+                station.getImageUrl(),
                 memberStamp.getCreatedAt()
         );
     }

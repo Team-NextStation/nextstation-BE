@@ -131,7 +131,7 @@ public class MemberStampQueryService {
         LineSummaryResponse line = (stamp.getLineId() == null)
                 ? null
                 : new LineSummaryResponse(stamp.getLineId(), stamp.getLineName(), stamp.getLineCode());
-        return new MemberStampResponse(stamp.getStationId(), stamp.getStationName(), line);
+        return new MemberStampResponse(stamp.getStationId(), stamp.getStationName(), line, stamp.getImageUrl());
     }
 
     // 내 스탬프 목록. 역별 중복 제거는 리포지토리 쿼리(DISTINCT)가 처리하고,

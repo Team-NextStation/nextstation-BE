@@ -54,7 +54,7 @@ public interface MemberStampRepository extends JpaRepository<MemberStamp, Long> 
     // 목록에서 사라진다. 같은 역에서 여러 코스를 완료해도 역/노선 정보는 항상 동일하므로
     // DISTINCT로 DB에서 바로 역 단위로 접는다. 1~9호선 정렬 + 동일 호선 내 역명 가나다순 정렬은
     // 서비스 레이어에서 처리한다.
-    @Query("SELECT DISTINCT s.id AS stationId, s.stationName AS stationName, " +
+    @Query("SELECT DISTINCT s.id AS stationId, s.stationName AS stationName, s.imageUrl AS imageUrl, " +
             "l.id AS lineId, l.name AS lineName, l.code AS lineCode " +
             "FROM MemberStamp ms " +
             "JOIN Station s ON s.id = ms.stationId " +
@@ -66,6 +66,7 @@ public interface MemberStampRepository extends JpaRepository<MemberStamp, Long> 
     interface VisitedStationView {
         Long getStationId();
         String getStationName();
+        String getImageUrl();
         Long getLineId();
         String getLineName();
         LineCode getLineCode();
@@ -74,7 +75,7 @@ public interface MemberStampRepository extends JpaRepository<MemberStamp, Long> 
     // 내 스탬프 상세 조회. 해당 역에서 회원이 완료한 여러 스탬프 중 최초(createdAt 오름차순 1건)
     // 기준으로 역/노선/획득일을 가져온다. 여행일지는 이 최초 완주 건에 한정하지 않고
     // findEarliestJournalIdByMemberIdAndStationId로 별도 조회한다(아래 메서드 주석 참고).
-    @Query("SELECT s.id AS stationId, s.stationName AS stationName, " +
+    @Query("SELECT s.id AS stationId, s.stationName AS stationName, s.imageUrl AS imageUrl, " +
             "l.id AS lineId, l.name AS lineName, l.code AS lineCode, " +
             "ms.createdAt AS acquiredAt " +
             "FROM MemberStamp ms " +
@@ -100,6 +101,7 @@ public interface MemberStampRepository extends JpaRepository<MemberStamp, Long> 
     interface MyStampDetailView {
         Long getStationId();
         String getStationName();
+        String getImageUrl();
         Long getLineId();
         String getLineName();
         LineCode getLineCode();
