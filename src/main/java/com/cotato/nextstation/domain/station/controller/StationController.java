@@ -1,6 +1,7 @@
 package com.cotato.nextstation.domain.station.controller;
 
 import com.cotato.nextstation.domain.place.enums.PlaceTagName;
+import com.cotato.nextstation.domain.station.dto.response.LineDetailResponse;
 import com.cotato.nextstation.domain.station.dto.response.StationPlacesResponse;
 import com.cotato.nextstation.domain.station.dto.response.StationSummaryResponse;
 import com.cotato.nextstation.domain.station.service.query.StationQueryService;
@@ -87,5 +88,23 @@ public class StationController {
             @EnumNames(value = PlaceTagName.class, message = "존재하지 않는 여행 스타일입니다.")
             List<String> travelStyles) {
         return CommonResponse.success(stationQueryService.getStationPlaces(stationId, travelStyles));
+    }
+
+    @Operation(
+            summary = "전체 노선 목록 조회",
+            description = """
+                    서비스가 다루는 전체 노선을 id 오름차순으로 반환한다(현재는 데이터 생성 순서상 1~9호선 → 기타 노선이지만,
+                    정렬이 보장된 규칙은 아니다). 코스가 등록돼 있는지와
+                    무관하게 전체 노선이 내려가므로, 프론트는 앱 시작 시 이 응답을 한 번 받아
+                    `code` 기준으로 캐싱해두고, 다른 API의 `line.code`와 매칭해서 배지 색·아이콘을 그리면 된다.
+                    색상/아이콘이 아직 준비되지 않은 노선은 해당 필드가 null로 내려간다.
+                    """
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "조회 성공"),
+    })
+    @GetMapping("/lines")
+    public CommonResponse<List<LineDetailResponse>> getLines() {
+        return CommonResponse.success(stationQueryService.getAllLines());
     }
 }
