@@ -1,5 +1,6 @@
 package com.cotato.nextstation.domain.station.converter;
 
+import com.cotato.nextstation.domain.station.dto.response.LineDetailResponse;
 import com.cotato.nextstation.domain.station.dto.response.LineSummaryResponse;
 import com.cotato.nextstation.domain.station.entity.Line;
 import com.cotato.nextstation.domain.station.entity.LineCode;
@@ -21,6 +22,17 @@ class LineConverterTest {
     private Line line(Long id, LineCode code) {
         Line line = Line.of(code);
         ReflectionTestUtils.setField(line, "id", id);
+        return line;
+    }
+
+    private Line line(Long id, LineCode code, String iconImageUrl, String disabledStampImageUrl,
+                       String badgeLabel, String darkColor, String lightColor) {
+        Line line = line(id, code);
+        ReflectionTestUtils.setField(line, "iconImageUrl", iconImageUrl);
+        ReflectionTestUtils.setField(line, "disabledStampImageUrl", disabledStampImageUrl);
+        ReflectionTestUtils.setField(line, "badgeLabel", badgeLabel);
+        ReflectionTestUtils.setField(line, "darkColor", darkColor);
+        ReflectionTestUtils.setField(line, "lightColor", lightColor);
         return line;
     }
 
@@ -80,6 +92,61 @@ class LineConverterTest {
     void toSummaryResponses_empty() {
         // when
         List<LineSummaryResponse> responses = lineConverter.toSummaryResponses(List.of());
+
+        // then
+        assertThat(responses).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Line 엔티티의 배지/색상/이미지 필드를 모두 옮긴다")
+    void toDetailResponse_fromEntity() {
+        // given
+        Line line = line(1L, LineCode.LINE_1, "icon-url", "disabled-url", "1", "#111111", "#eeeeee");
+
+        // when
+        LineDetailResponse response = lineConverter.toDetailResponse(line);
+
+        // then
+        assertThat(response).isEqualTo(
+                new LineDetailResponse(1L, LineCode.LINE_1, "1호선", "1", "#111111", "#eeeeee", "icon-url", "disabled-url"));
+    }
+
+    @Test
+    @DisplayName("배지/색상/이미지가 아직 준비되지 않은 노선은 해당 필드가 null로 변환된다")
+    void toDetailResponse_withUnpreparedFields() {
+        // given
+        Line line = line(18L, LineCode.UI_SINSEOL, null, null, null, null, null);
+
+        // when
+        LineDetailResponse response = lineConverter.toDetailResponse(line);
+
+        // then
+        assertThat(response).isEqualTo(
+                new LineDetailResponse(18L, LineCode.UI_SINSEOL, "우이신설선", null, null, null, null, null));
+    }
+
+    @Test
+    @DisplayName("여러 노선을 변환해도 입력 순서를 유지한다")
+    void toDetailResponses_keepsOrder() {
+        // given: 노선 ID 순이 아닌 순서로 넣는다
+        List<Line> lines = List.of(
+                line(6L, LineCode.LINE_6, "icon-6", "disabled-6", "6", "#666666", "#fafafa"),
+                line(1L, LineCode.LINE_1, "icon-1", "disabled-1", "1", "#111111", "#eeeeee"));
+
+        // when
+        List<LineDetailResponse> responses = lineConverter.toDetailResponses(lines);
+
+        // then
+        assertThat(responses).containsExactly(
+                new LineDetailResponse(6L, LineCode.LINE_6, "6호선", "6", "#666666", "#fafafa", "icon-6", "disabled-6"),
+                new LineDetailResponse(1L, LineCode.LINE_1, "1호선", "1", "#111111", "#eeeeee", "icon-1", "disabled-1"));
+    }
+
+    @Test
+    @DisplayName("빈 목록은 빈 목록으로 변환한다")
+    void toDetailResponses_empty() {
+        // when
+        List<LineDetailResponse> responses = lineConverter.toDetailResponses(List.of());
 
         // then
         assertThat(responses).isEmpty();

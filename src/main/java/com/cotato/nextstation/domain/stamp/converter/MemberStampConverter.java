@@ -28,6 +28,7 @@ public class MemberStampConverter {
                 stamp.getStationId(),
                 stamp.getStationName(),
                 line,
+                stamp.getImageUrl(),
                 stamp.getAcquiredAt(),
                 journalId
         );
@@ -37,6 +38,6 @@ public class MemberStampConverter {
         LineSummaryResponse line = stamp.getLineId() == null
                 ? null
                 : new LineSummaryResponse(stamp.getLineId(), stamp.getLineName(), stamp.getLineCode());
-        return new StampResponse(stamp.getStationId(), stamp.getStationName(), line);
+        return new StampResponse(stamp.getStationId(), stamp.getStationName(), line, stamp.getImageUrl());
     }
 }

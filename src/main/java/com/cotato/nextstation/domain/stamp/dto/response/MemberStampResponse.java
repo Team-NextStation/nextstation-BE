@@ -13,6 +13,9 @@ public record MemberStampResponse(
         String stationName,
 
         @Schema(description = "역의 대표 호선. 대표 호선이 없는 역이면 null", nullable = true)
-        LineSummaryResponse line
+        LineSummaryResponse line,
+
+        @Schema(description = "역 스탬프 이미지 URL. 아직 준비되지 않은 역이면 null이다.", nullable = true)
+        String imageUrl
 ) {
 }

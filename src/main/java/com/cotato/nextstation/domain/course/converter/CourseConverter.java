@@ -194,6 +194,7 @@ public class CourseConverter {
                         myCourse.getStationId(),
                         myCourse.getStationName(),
                         toLine(myCourse.getLineId(), myCourse.getLineName(), myCourse.getLineCode()),
+                        myCourse.getImageUrl(),
                         completedCourseIds.contains(myCourse.getCourseId())))
                 .toList();
         List<LineSummaryResponse> lineFilters = availableLines.stream()

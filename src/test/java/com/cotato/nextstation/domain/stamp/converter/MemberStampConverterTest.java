@@ -28,6 +28,7 @@ class MemberStampConverterTest {
         VisitedStationView view = mock(VisitedStationView.class);
         given(view.getStationId()).willReturn(5L);
         given(view.getStationName()).willReturn("제기동역");
+        given(view.getImageUrl()).willReturn("https://nextstation-images.s3.ap-northeast-2.amazonaws.com/images/static/stamps/5.svg");
         given(view.getLineId()).willReturn(1L);
         given(view.getLineName()).willReturn("1호선");
         given(view.getLineCode()).willReturn(LineCode.LINE_1);
@@ -40,6 +41,7 @@ class MemberStampConverterTest {
         StampResponse stamp = response.stamps().get(0);
         assertThat(stamp.stationId()).isEqualTo(5L);
         assertThat(stamp.stationName()).isEqualTo("제기동역");
+        assertThat(stamp.imageUrl()).isEqualTo("https://nextstation-images.s3.ap-northeast-2.amazonaws.com/images/static/stamps/5.svg");
         assertThat(stamp.line().id()).isEqualTo(1L);
         assertThat(stamp.line().name()).isEqualTo("1호선");
         assertThat(stamp.line().code()).isEqualTo(LineCode.LINE_1);
@@ -79,6 +81,7 @@ class MemberStampConverterTest {
         MyStampDetailView view = mock(MyStampDetailView.class);
         given(view.getStationId()).willReturn(5L);
         given(view.getStationName()).willReturn("제기동역");
+        given(view.getImageUrl()).willReturn("https://nextstation-images.s3.ap-northeast-2.amazonaws.com/images/static/stamps/5.svg");
         given(view.getLineId()).willReturn(1L);
         given(view.getLineName()).willReturn("1호선");
         given(view.getLineCode()).willReturn(LineCode.LINE_1);
@@ -90,6 +93,7 @@ class MemberStampConverterTest {
         // then
         assertThat(response.stationId()).isEqualTo(5L);
         assertThat(response.stationName()).isEqualTo("제기동역");
+        assertThat(response.imageUrl()).isEqualTo("https://nextstation-images.s3.ap-northeast-2.amazonaws.com/images/static/stamps/5.svg");
         assertThat(response.line().id()).isEqualTo(1L);
         assertThat(response.acquiredAt()).isEqualTo(LocalDateTime.of(2026, 3, 2, 14, 20));
         assertThat(response.journalId()).isEqualTo(42L);

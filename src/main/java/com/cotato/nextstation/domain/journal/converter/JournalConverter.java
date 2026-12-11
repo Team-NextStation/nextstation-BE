@@ -80,6 +80,7 @@ public class JournalConverter {
                             stamp.getId(),
                             courseCard.getStationName(),
                             line,
+                            courseCard.getImageUrl(),
                             courseCard.getName(),
                             tags,
                             stamp.getCreatedAt()

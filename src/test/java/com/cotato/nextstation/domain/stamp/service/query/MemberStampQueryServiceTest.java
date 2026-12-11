@@ -142,7 +142,25 @@ class MemberStampQueryServiceTest {
         // then
         assertThat(response.stampCount()).isEqualTo(1);
         assertThat(response.stamps()).containsExactly(
-                new MemberStampResponse(6L, "보문역", new LineSummaryResponse(6L, "6호선", LineCode.LINE_6)));
+                new MemberStampResponse(6L, "보문역", new LineSummaryResponse(6L, "6호선", LineCode.LINE_6), null));
+    }
+
+    @Test
+    @DisplayName("역 스탬프 이미지가 있으면 그 URL을 그대로 응답에 담는다")
+    void getMemberStamps_withImageUrl() {
+        // given
+        VisitedStationView view = stampView(6L, "보문역", 6L, "6호선", LineCode.LINE_6);
+        given(view.getImageUrl()).willReturn("https://nextstation-images.s3.ap-northeast-2.amazonaws.com/images/static/stamps/6.svg");
+        given(memberExistenceQueryService.existsMember(2L)).willReturn(true);
+        given(memberStampRepository.findVisitedStationsByMemberId(2L)).willReturn(List.of(view));
+
+        // when
+        MemberStampListResponse response = memberStampQueryService.getMemberStamps(1L, 2L);
+
+        // then
+        assertThat(response.stamps()).containsExactly(
+                new MemberStampResponse(6L, "보문역", new LineSummaryResponse(6L, "6호선", LineCode.LINE_6),
+                        "https://nextstation-images.s3.ap-northeast-2.amazonaws.com/images/static/stamps/6.svg"));
     }
 
     @Test

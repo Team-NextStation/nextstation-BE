@@ -14,6 +14,9 @@ public record CourseCompleteResponse(
         @Schema(description = "역 이름", example = "보문역")
         String stationName,
 
+        @Schema(description = "역 스탬프 이미지 URL. 아직 준비되지 않은 역이면 null이다.", nullable = true)
+        String imageUrl,
+
         @Schema(description = "스탬프 획득 시각", example = "2026-07-07T18:30:00")
         LocalDateTime acquiredAt
 ) {
