@@ -10,8 +10,14 @@
         <appender-ref ref="CONSOLE"/>
     </root>
 
-    <!-- 운영 환경 전용: ERROR 로그 디스코드 전송 -->
+    <!-- 운영 환경 전용: 파일 저장, ERROR 로그 디스코드 전송 -->
     <springProfile name="prod">
+
+        <!--
+            재배포로 컨테이너가 다시 생성되면 콘솔 로그(docker logs)가 함께 삭제되므로 파일에도 기록한다.
+            경로·보관 기간·용량 상한은 application-prod.yml의 logging.file, logging.logback.rollingpolicy 값을 따른다.
+        -->
+        <include resource="org/springframework/boot/logging/logback/file-appender.xml"/>
 
         <!-- 웹훅 URL은 application-prod.yml에서 주입 -->
         <springProperty name="DISCORD_ERROR_WEBHOOK_URL" source="logging.discord-error.webhook-url"/>
@@ -48,6 +54,7 @@
         </appender>
 
         <root level="INFO">
+            <appender-ref ref="FILE"/>
             <appender-ref ref="ASYNC_DISCORD"/>
         </root>
     </springProfile>
