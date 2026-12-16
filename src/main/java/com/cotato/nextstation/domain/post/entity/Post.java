@@ -1,0 +1,105 @@
+package com.cotato.nextstation.domain.post.entity;
+
+import com.cotato.nextstation.domain.post.enums.ActionType;
+import com.cotato.nextstation.domain.post.enums.PostStatus;
+import com.cotato.nextstation.domain.post.enums.PostTarget;
+import com.cotato.nextstation.domain.post.enums.PostType;
+import com.cotato.nextstation.global.entity.BaseTimeEntity;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Index;
+import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
+import lombok.AccessLevel;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+import java.time.LocalDateTime;
+
+@Entity
+@Getter
+@Table(
+        name = "post",
+        // 당첨자 발표는 이벤트당 1건만 등록 가능
+        uniqueConstraints = @UniqueConstraint(name = "uk_post_event", columnNames = "event_id"),
+        indexes = @Index(name = "idx_post_type_start", columnList = "type, start_at")
+)
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class Post extends BaseTimeEntity {
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 30)
+    private PostType type;
+
+    // 작성한 관리자의 회원 ID (작성자가 탈퇴해도 글은 남도록 FK 걸지 않음)
+    @Column(name = "author_id", nullable = false)
+    private Long authorId;
+
+    @Column(nullable = false, length = 100)
+    private String title;
+
+    // 당첨자 발표는 발표 일시 저장
+    @Column(name = "start_at", nullable = false)
+    private LocalDateTime startAt;
+
+    // null이면 종료 없이 계속 게시
+    @Column(name = "end_at")
+    private LocalDateTime endAt;
+
+    @Column(name = "is_popup", nullable = false)
+    private boolean isPopup;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private PostTarget target;
+
+    @Column(name = "image_url", length = 500)
+    private String imageUrl;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "action_type", length = 30)
+    private ActionType actionType;
+
+    @Column(name = "action_label", length = 50)
+    private String actionLabel;
+
+    // actionType이 EXTERNAL_LINK일 때만 값 있음
+    @Column(name = "action_url", length = 500)
+    private String actionUrl;
+
+    // 당첨자 발표가 가리키는 원래 이벤트의 post ID
+    @Column(name = "event_id")
+    private Long eventId;
+
+    @Builder(access = AccessLevel.PRIVATE)
+    private Post(PostType type, Long authorId, String title, LocalDateTime startAt, LocalDateTime endAt,
+                 boolean isPopup, PostTarget target, String imageUrl,
+                 ActionType actionType, String actionLabel, String actionUrl, Long eventId) {
+        this.type = type;
+        this.authorId = authorId;
+        this.title = title;
+        this.startAt = startAt;
+        this.endAt = endAt;
+        this.isPopup = isPopup;
+        this.target = target;
+        this.imageUrl = imageUrl;
+        this.actionType = actionType;
+        this.actionLabel = actionLabel;
+        this.actionUrl = actionUrl;
+        this.eventId = eventId;
+    }
+
+    // 시작 시각 정각부터 게시 중, 종료 시각 정각부터 종료로 간주
+    public PostStatus getStatus(LocalDateTime now) {
+        if (now.isBefore(startAt)) {
+            return PostStatus.SCHEDULED;
+        }
+        if (endAt != null && !now.isBefore(endAt)) {
+            return PostStatus.ENDED;
+        }
+        return PostStatus.PUBLISHED;
+    }
+}
