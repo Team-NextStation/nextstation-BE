@@ -4,7 +4,9 @@ import com.cotato.nextstation.domain.post.enums.ActionType;
 import com.cotato.nextstation.domain.post.enums.PostStatus;
 import com.cotato.nextstation.domain.post.enums.PostTarget;
 import com.cotato.nextstation.domain.post.enums.PostType;
+import com.cotato.nextstation.domain.post.exception.PostErrorCode;
 import com.cotato.nextstation.global.entity.BaseTimeEntity;
+import com.cotato.nextstation.global.exception.CustomException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -92,6 +94,31 @@ public class Post extends BaseTimeEntity {
         this.eventId = eventId;
     }
 
+    public static Post notice(Long authorId, String title, LocalDateTime startAt, LocalDateTime endAt,
+                              boolean isPopup, PostTarget target) {
+        validatePeriod(startAt, endAt);
+        return Post.builder()
+                .type(PostType.NOTICE)
+                .authorId(authorId)
+                .title(title)
+                .startAt(startAt)
+                .endAt(endAt)
+                .isPopup(isPopup)
+                .target(target)
+                .build();
+    }
+
+    // 작성자는 최초 등록한 관리자로 유지
+    public void updateNotice(String title, LocalDateTime startAt, LocalDateTime endAt,
+                             boolean isPopup, PostTarget target) {
+        validatePeriod(startAt, endAt);
+        this.title = title;
+        this.startAt = startAt;
+        this.endAt = endAt;
+        this.isPopup = isPopup;
+        this.target = target;
+    }
+
     // 시작 시각 정각부터 게시 중, 종료 시각 정각부터 종료로 간주
     public PostStatus getStatus(LocalDateTime now) {
         if (now.isBefore(startAt)) {
@@ -101,5 +128,11 @@ public class Post extends BaseTimeEntity {
             return PostStatus.ENDED;
         }
         return PostStatus.PUBLISHED;
+    }
+
+    private static void validatePeriod(LocalDateTime startAt, LocalDateTime endAt) {
+        if (endAt != null && !endAt.isAfter(startAt)) {
+            throw new CustomException(PostErrorCode.INVALID_POST_PERIOD);
+        }
     }
 }
