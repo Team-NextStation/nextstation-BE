@@ -20,7 +20,8 @@ public enum ImageErrorCode implements ErrorCode {
     IMAGE_ACCESS_DENIED(HttpStatus.FORBIDDEN, "CLIENT_ERROR_403_IMAGE_ACCESS_DENIED", "본인의 이미지만 삭제할 수 있습니다."),
     JOURNAL_ACCESS_DENIED(HttpStatus.FORBIDDEN, "CLIENT_ERROR_403_JOURNAL_ACCESS_DENIED", "본인의 여행일지에만 이미지를 업로드할 수 있습니다."),
     INVALID_IMAGE_URL_FORMAT(HttpStatus.BAD_REQUEST, "CLIENT_ERROR_403_INVALID_IMAGE_URL_FORMAT", "잘못된 형식의 이미지 URL입니다."),
-    PLACE_IMAGE_IN_USE(HttpStatus.CONFLICT, "CLIENT_ERROR_409_PLACE_IMAGE_IN_USE", "장소에 등록된 사진입니다. 장소 수정으로 사진을 먼저 뺀 뒤 삭제해주세요.")
+    PLACE_IMAGE_IN_USE(HttpStatus.CONFLICT, "CLIENT_ERROR_409_PLACE_IMAGE_IN_USE", "장소에 등록된 사진입니다. 장소 수정으로 사진을 먼저 뺀 뒤 삭제해주세요."),
+    EVENT_IMAGE_IN_USE(HttpStatus.CONFLICT, "CLIENT_ERROR_409_EVENT_IMAGE_IN_USE", "게시 중인 이벤트의 사진입니다. 이벤트 수정으로 이미지를 먼저 교체한 뒤 삭제해주세요.")
             ;
 
     private final HttpStatus httpStatus;

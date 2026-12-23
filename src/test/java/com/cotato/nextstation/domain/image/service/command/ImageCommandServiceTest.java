@@ -8,6 +8,7 @@ import com.cotato.nextstation.domain.journal.repository.JournalRepository;
 import com.cotato.nextstation.domain.member.entity.Member;
 import com.cotato.nextstation.domain.member.service.query.AdminGuard;
 import com.cotato.nextstation.domain.place.repository.PlaceImageRepository;
+import com.cotato.nextstation.domain.post.repository.PostRepository;
 import com.cotato.nextstation.global.exception.error.GlobalErrorCode;
 import com.cotato.nextstation.global.exception.CustomException;
 import org.junit.jupiter.api.BeforeEach;
@@ -76,6 +77,9 @@ class ImageCommandServiceTest {
     private PlaceImageRepository placeImageRepository;
 
     @Mock
+    private PostRepository postRepository;
+
+    @Mock
     private AdminGuard adminGuard;
 
     private ImageCommandService imageCommandService;
@@ -84,7 +88,7 @@ class ImageCommandServiceTest {
     @BeforeEach
     void setUp() {
         imageCommandService = new ImageCommandService(
-                s3Presigner, s3Client, journalRepository, placeImageRepository, adminGuard, BUCKET_NAME, REGION);
+                s3Presigner, s3Client, journalRepository, placeImageRepository, postRepository, adminGuard, BUCKET_NAME, REGION);
     }
 
     private void givenPresignedUrl(String url) throws Exception {
@@ -348,8 +352,11 @@ class ImageCommandServiceTest {
     }
 
     @Test
-    @DisplayName("관리자가 이벤트 사진을 삭제하면 S3 삭제가 호출된다")
-    void deleteImage_event_admin() {
+    @DisplayName("이벤트가 참조하지 않는 사진이면 관리자가 삭제할 수 있다")
+    void deleteImage_event_unreferenced() {
+        // given: 교체되어 더 이상 참조되지 않는 사진
+        given(postRepository.existsByImageUrl(STATIC_EVENT_IMAGE_URL)).willReturn(false);
+
         // when
         imageCommandService.deleteImage(STATIC_EVENT_IMAGE_URL, MEMBER_ID);
 
@@ -361,7 +368,21 @@ class ImageCommandServiceTest {
     }
 
     @Test
-    @DisplayName("관리자가 아니면 이벤트 사진을 삭제할 수 없다")
+    @DisplayName("이벤트가 참조 중인 사진이면 S3 원본을 삭제하지 않는다")
+    void deleteImage_event_stillReferenced() {
+        // given
+        given(postRepository.existsByImageUrl(STATIC_EVENT_IMAGE_URL)).willReturn(true);
+
+        // when & then
+        assertThatThrownBy(() -> imageCommandService.deleteImage(STATIC_EVENT_IMAGE_URL, MEMBER_ID))
+                .isInstanceOf(CustomException.class)
+                .hasMessageContaining(ImageErrorCode.EVENT_IMAGE_IN_USE.getMessage());
+
+        verify(s3Client, never()).deleteObject(any(DeleteObjectRequest.class));
+    }
+
+    @Test
+    @DisplayName("관리자가 아니면 이벤트 사진을 삭제할 수 없고 참조 조회도 하지 않는다")
     void deleteImage_event_nonAdmin() {
         org.mockito.BDDMockito.willThrow(new CustomException(GlobalErrorCode.FORBIDDEN))
                 .given(adminGuard).requireAdmin(MEMBER_ID);
@@ -370,6 +391,7 @@ class ImageCommandServiceTest {
                 .isInstanceOf(CustomException.class)
                 .hasMessageContaining(GlobalErrorCode.FORBIDDEN.getMessage());
 
+        verify(postRepository, never()).existsByImageUrl(anyString());
         verify(s3Client, never()).deleteObject(any(DeleteObjectRequest.class));
     }
 

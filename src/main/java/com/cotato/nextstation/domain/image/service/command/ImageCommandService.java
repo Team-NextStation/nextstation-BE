@@ -7,6 +7,7 @@ import com.cotato.nextstation.domain.journal.entity.Journal;
 import com.cotato.nextstation.domain.member.service.query.AdminGuard;
 import com.cotato.nextstation.domain.place.repository.PlaceImageRepository;
 import com.cotato.nextstation.domain.journal.repository.JournalRepository;
+import com.cotato.nextstation.domain.post.repository.PostRepository;
 import com.cotato.nextstation.global.exception.CustomException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -41,6 +42,7 @@ public class ImageCommandService {
 
     private final JournalRepository journalRepository;
     private final PlaceImageRepository placeImageRepository;
+    private final PostRepository postRepository;
     private final AdminGuard adminGuard;
     private final S3Presigner s3Presigner;
     private final S3Client s3Client;
@@ -51,6 +53,7 @@ public class ImageCommandService {
                                S3Client s3Client,
                                JournalRepository journalRepository,
                                PlaceImageRepository placeImageRepository,
+                               PostRepository postRepository,
                                AdminGuard adminGuard,
                                @Value("${aws.s3.bucket-name}") String bucketName,
                                 @Value("${spring.cloud.aws.region.static}") String region) {
@@ -58,6 +61,7 @@ public class ImageCommandService {
         this.s3Client = s3Client;
         this.journalRepository = journalRepository;
         this.placeImageRepository = placeImageRepository;
+        this.postRepository = postRepository;
         this.adminGuard = adminGuard;
         this.bucketName = bucketName;
         this.region = region;
@@ -115,8 +119,7 @@ public class ImageCommandService {
         if (key.startsWith(STATIC_PLACE_DELETE_PREFIX)) {
             validatePlaceImageDeletable(imageUrl, memberId);
         } else if (key.startsWith(STATIC_EVENT_DELETE_PREFIX)) {
-            requireMemberId(memberId);
-            adminGuard.requireAdmin(memberId);
+            validateEventImageDeletable(imageUrl, memberId);
         } else if (key.startsWith(ALLOWED_DELETE_PREFIX)) {
             validateOwnership(key, memberId);
         } else {
@@ -192,6 +195,22 @@ public class ImageCommandService {
             throw new CustomException(ImageErrorCode.PLACE_IMAGE_IN_USE);
         }
         log.info("참조 없는 장소 사진 삭제 진행: imageUrl={}, memberId={}", imageUrl, memberId);
+    }
+
+    /**
+     * 이벤트 사진은 회원 소유 경로가 아니므로 소유권 대신 관리자 권한으로 판정한다.
+     * <p>
+     * 참조가 없는 경우는 업로드 후 저장하지 않고 취소했거나, 이미지 교체로 이전 이미지가 된 경우라 바로 삭제한다.
+     */
+    private void validateEventImageDeletable(String imageUrl, Long memberId) {
+        requireMemberId(memberId);
+        adminGuard.requireAdmin(memberId);
+
+        if (postRepository.existsByImageUrl(imageUrl)) {
+            log.warn("이벤트가 참조 중인 사진 삭제 시도: imageUrl={}, memberId={}", imageUrl, memberId);
+            throw new CustomException(ImageErrorCode.EVENT_IMAGE_IN_USE);
+        }
+        log.info("참조 없는 이벤트 사진 삭제 진행: imageUrl={}, memberId={}", imageUrl, memberId);
     }
 
     public void validatePlaceImageUrl(String imageUrl, String kakaoPlaceId) {
