@@ -113,6 +113,51 @@ class AdminEventControllerTest {
     }
 
     @Test
+    @DisplayName("이미지 URL이 500자를 넘으면 400을 반환한다")
+    void createEvent_imageUrlTooLong() throws Exception {
+        AdminEventRequest request = new AdminEventRequest(
+                "새해 추첨 이벤트", "https://test-bucket.s3.ap-northeast-2.amazonaws.com/images/static/events/" + "a".repeat(450) + ".jpg",
+                List.of(new PostSectionRequest("소제목", "본문")), null, null, null, PostTarget.ALL, START_AT, END_AT, true);
+
+        mockMvc.perform(post("/api/v1/admin/events")
+                        .header("Authorization", "Bearer " + TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(GlobalErrorCode.VALIDATION_ERROR.getCode()))
+                .andExpect(jsonPath("$.reasons.imageUrl").value("이벤트 이미지 URL은 500자를 넘을 수 없습니다."));
+    }
+
+    @Test
+    @DisplayName("참여 버튼 문구가 50자를 넘으면 400을 반환한다")
+    void createEvent_actionLabelTooLong() throws Exception {
+        AdminEventRequest request = request("새해 추첨 이벤트", ActionType.COURSE_BROWSE, "가".repeat(51), null);
+
+        mockMvc.perform(post("/api/v1/admin/events")
+                        .header("Authorization", "Bearer " + TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(GlobalErrorCode.VALIDATION_ERROR.getCode()))
+                .andExpect(jsonPath("$.reasons.actionLabel").value("참여 버튼 문구는 50자를 넘을 수 없습니다."));
+    }
+
+    @Test
+    @DisplayName("외부 링크 주소가 500자를 넘으면 400을 반환한다")
+    void createEvent_actionUrlTooLong() throws Exception {
+        AdminEventRequest request = request(
+                "새해 추첨 이벤트", ActionType.EXTERNAL_LINK, "문구", "https://example.com/" + "a".repeat(490));
+
+        mockMvc.perform(post("/api/v1/admin/events")
+                        .header("Authorization", "Bearer " + TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(GlobalErrorCode.VALIDATION_ERROR.getCode()))
+                .andExpect(jsonPath("$.reasons.actionUrl").value("외부 링크 주소는 500자를 넘을 수 없습니다."));
+    }
+
+    @Test
     @DisplayName("항목이 없으면 400을 반환한다")
     void createEvent_emptySections() throws Exception {
         AdminEventRequest request = new AdminEventRequest(
