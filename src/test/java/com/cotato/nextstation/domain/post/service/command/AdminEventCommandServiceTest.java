@@ -45,6 +45,7 @@ class AdminEventCommandServiceTest {
     private static final Long OTHER_ADMIN_ID = 2L;
     private static final Long POST_ID = 10L;
     private static final LocalDateTime START_AT = LocalDateTime.of(2027, 1, 5, 10, 0);
+    private static final LocalDateTime END_AT = LocalDateTime.of(2027, 1, 14, 23, 59);
     private static final String IMAGE_URL = "https://test-bucket.s3.ap-northeast-2.amazonaws.com/images/static/events/uuid.jpg";
     private static final String NEW_IMAGE_URL = "https://test-bucket.s3.ap-northeast-2.amazonaws.com/images/static/events/new-uuid.jpg";
 
@@ -111,7 +112,7 @@ class AdminEventCommandServiceTest {
         // then
         assertThat(event.getTitle()).isEqualTo("수정한 제목");
         assertThat(event.getTarget()).isEqualTo(PostTarget.IOS);
-        assertThat(event.getEndAt()).isNull();
+        assertThat(event.getEndAt()).isEqualTo(END_AT);
         assertThat(event.isPopup()).isFalse();
         assertThat(event.getAuthorId()).isEqualTo(ADMIN_ID);
         then(postSectionCommandService).should().replaceSections(event, request.sections());
@@ -124,7 +125,7 @@ class AdminEventCommandServiceTest {
         // given
         Post event = event();
         AdminEventRequest request = new AdminEventRequest("수정한 제목", NEW_IMAGE_URL,
-                List.of(new PostSectionRequest("소제목", "본문")), null, null, null, PostTarget.IOS, START_AT, null, false);
+                List.of(new PostSectionRequest("소제목", "본문")), null, null, null, PostTarget.IOS, START_AT, END_AT, false);
         given(postRepository.findByIdForUpdate(POST_ID)).willReturn(Optional.of(event));
 
         // when
@@ -187,6 +188,6 @@ class AdminEventCommandServiceTest {
 
     private AdminEventRequest request(String title) {
         return new AdminEventRequest(title, IMAGE_URL, List.of(new PostSectionRequest("소제목", "본문")),
-                null, null, null, PostTarget.IOS, START_AT, null, false);
+                null, null, null, PostTarget.IOS, START_AT, END_AT, false);
     }
 }

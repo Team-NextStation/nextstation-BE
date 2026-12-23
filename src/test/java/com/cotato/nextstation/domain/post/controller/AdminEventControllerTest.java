@@ -46,6 +46,7 @@ class AdminEventControllerTest {
 
     private static final String TOKEN = "access-token";
     private static final LocalDateTime START_AT = LocalDateTime.of(2027, 1, 5, 10, 0);
+    private static final LocalDateTime END_AT = LocalDateTime.of(2027, 1, 14, 23, 59);
     private static final String IMAGE_URL = "https://test-bucket.s3.ap-northeast-2.amazonaws.com/images/static/events/uuid.jpg";
 
     @Autowired
@@ -100,7 +101,7 @@ class AdminEventControllerTest {
     void createEvent_blankImageUrl() throws Exception {
         AdminEventRequest request = new AdminEventRequest(
                 "새해 추첨 이벤트", " ", List.of(new PostSectionRequest("소제목", "본문")),
-                null, null, null, PostTarget.ALL, START_AT, null, true);
+                null, null, null, PostTarget.ALL, START_AT, END_AT, true);
 
         mockMvc.perform(post("/api/v1/admin/events")
                         .header("Authorization", "Bearer " + TOKEN)
@@ -115,7 +116,7 @@ class AdminEventControllerTest {
     @DisplayName("항목이 없으면 400을 반환한다")
     void createEvent_emptySections() throws Exception {
         AdminEventRequest request = new AdminEventRequest(
-                "새해 추첨 이벤트", IMAGE_URL, List.of(), null, null, null, PostTarget.ALL, START_AT, null, true);
+                "새해 추첨 이벤트", IMAGE_URL, List.of(), null, null, null, PostTarget.ALL, START_AT, END_AT, true);
 
         mockMvc.perform(post("/api/v1/admin/events")
                         .header("Authorization", "Bearer " + TOKEN)
@@ -141,7 +142,24 @@ class AdminEventControllerTest {
                 .andExpect(jsonPath("$.code").value(GlobalErrorCode.VALIDATION_ERROR.getCode()))
                 .andExpect(jsonPath("$.reasons.target").exists())
                 .andExpect(jsonPath("$.reasons.startAt").exists())
+                .andExpect(jsonPath("$.reasons.endAt").value("게시 종료 일시는 필수입니다."))
                 .andExpect(jsonPath("$.reasons.isPopup").exists());
+    }
+
+    @Test
+    @DisplayName("공지와 달리 게시 종료 일시가 없으면 400을 반환한다")
+    void createEvent_missingEndAt() throws Exception {
+        AdminEventRequest request = new AdminEventRequest(
+                "새해 추첨 이벤트", IMAGE_URL, List.of(new PostSectionRequest("소제목", "본문")),
+                null, null, null, PostTarget.ALL, START_AT, null, true);
+
+        mockMvc.perform(post("/api/v1/admin/events")
+                        .header("Authorization", "Bearer " + TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(GlobalErrorCode.VALIDATION_ERROR.getCode()))
+                .andExpect(jsonPath("$.reasons.endAt").value("게시 종료 일시는 필수입니다."));
     }
 
     @Test
@@ -225,6 +243,6 @@ class AdminEventControllerTest {
 
     private AdminEventRequest request(String title, ActionType actionType, String actionLabel, String actionUrl) {
         return new AdminEventRequest(title, IMAGE_URL, List.of(new PostSectionRequest("소제목", "본문")),
-                actionType, actionLabel, actionUrl, PostTarget.ALL, START_AT, null, true);
+                actionType, actionLabel, actionUrl, PostTarget.ALL, START_AT, END_AT, true);
     }
 }

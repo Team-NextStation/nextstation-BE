@@ -45,7 +45,8 @@ public record AdminEventRequest(
         @NotNull(message = "게시 시작 일시는 필수입니다.")
         LocalDateTime startAt,
 
-        @Schema(description = "게시 종료 일시. 선택값이며 null이면 종료 없이 계속 게시된다", example = "2027-01-31T23:59:00")
+        @Schema(description = "게시 종료 일시. 공지와 달리 이벤트는 필수다", example = "2027-01-31T23:59:00")
+        @NotNull(message = "게시 종료 일시는 필수입니다.")
         LocalDateTime endAt,
 
         @Schema(description = "홈 팝업 노출 여부", example = "true")

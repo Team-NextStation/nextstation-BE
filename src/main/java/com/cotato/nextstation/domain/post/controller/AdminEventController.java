@@ -42,7 +42,7 @@ public class AdminEventController {
                     - `actionType`이 없으면(null) 참여 버튼이 없는 이벤트다.
                     - `actionType`이 `EXTERNAL_LINK`면 `actionLabel`·`actionUrl` 모두 필수이고, 그 외(앱 화면 이동)는 `actionLabel`만 필수다.
                     - `startAt`이 현재보다 이전이면 바로 게시되고, 이후면 게시 예정이 된다.
-                    - `endAt`이 null이면 종료 없이 계속 게시된다.
+                    - 공지와 달리 `endAt`은 필수다.
                     """
     )
     @SecurityRequirement(name = "accessTokenAuth")
@@ -64,7 +64,7 @@ public class AdminEventController {
             description = """
                     이벤트를 수정한다. 관리자(ADMIN, ACTIVE)만 호출할 수 있다.
                     - 부분 수정이 아니라 전체 교체다. 바꾸지 않은 값도 모두 보낸다.
-                    - `sections`는 보낸 목록으로 통째로 교체되며, `endAt`을 null로 보내면 종료일이 없어진다.
+                    - `sections`는 보낸 목록으로 통째로 교체된다. 공지와 달리 `endAt`은 필수다.
                     - 게시 예정, 게시 중, 게시 종료 상태 모두 수정할 수 있다.
                     """
     )
