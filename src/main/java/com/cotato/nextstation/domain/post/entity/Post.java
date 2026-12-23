@@ -18,6 +18,7 @@ import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
 
@@ -119,6 +120,43 @@ public class Post extends BaseTimeEntity {
         this.target = target;
     }
 
+    public static Post event(Long authorId, String title, String imageUrl, LocalDateTime startAt, LocalDateTime endAt,
+                             boolean isPopup, PostTarget target,
+                             ActionType actionType, String actionLabel, String actionUrl) {
+        validatePeriod(startAt, endAt);
+        validateAction(actionType, actionLabel, actionUrl);
+        return Post.builder()
+                .type(PostType.EVENT)
+                .authorId(authorId)
+                .title(title)
+                .imageUrl(imageUrl)
+                .startAt(startAt)
+                .endAt(endAt)
+                .isPopup(isPopup)
+                .target(target)
+                .actionType(actionType)
+                .actionLabel(actionLabel)
+                .actionUrl(actionUrl)
+                .build();
+    }
+
+    // 작성자는 최초 등록한 관리자로 유지
+    public void updateEvent(String title, String imageUrl, LocalDateTime startAt, LocalDateTime endAt,
+                            boolean isPopup, PostTarget target,
+                            ActionType actionType, String actionLabel, String actionUrl) {
+        validatePeriod(startAt, endAt);
+        validateAction(actionType, actionLabel, actionUrl);
+        this.title = title;
+        this.imageUrl = imageUrl;
+        this.startAt = startAt;
+        this.endAt = endAt;
+        this.isPopup = isPopup;
+        this.target = target;
+        this.actionType = actionType;
+        this.actionLabel = actionLabel;
+        this.actionUrl = actionUrl;
+    }
+
     // 시작 시각 정각부터 게시 중, 종료 시각 정각부터 종료로 간주
     public PostStatus getStatus(LocalDateTime now) {
         if (now.isBefore(startAt)) {
@@ -133,6 +171,27 @@ public class Post extends BaseTimeEntity {
     private static void validatePeriod(LocalDateTime startAt, LocalDateTime endAt) {
         if (endAt != null && !endAt.isAfter(startAt)) {
             throw new CustomException(PostErrorCode.INVALID_POST_PERIOD);
+        }
+    }
+
+    // actionType=null(참여 버튼 없음)이면 actionLabel·actionUrl도 비어 있어야 한다.
+    // EXTERNAL_LINK는 actionLabel·actionUrl 모두 필요하고, 그 외(앱 화면 이동)는 actionLabel만 필요하다.
+    private static void validateAction(ActionType actionType, String actionLabel, String actionUrl) {
+        if (actionType == null) {
+            if (StringUtils.hasText(actionLabel) || StringUtils.hasText(actionUrl)) {
+                throw new CustomException(PostErrorCode.INVALID_ACTION_FIELDS);
+            }
+            return;
+        }
+        if (!StringUtils.hasText(actionLabel)) {
+            throw new CustomException(PostErrorCode.ACTION_LABEL_REQUIRED);
+        }
+        if (actionType == ActionType.EXTERNAL_LINK) {
+            if (!StringUtils.hasText(actionUrl)) {
+                throw new CustomException(PostErrorCode.ACTION_URL_REQUIRED);
+            }
+        } else if (StringUtils.hasText(actionUrl)) {
+            throw new CustomException(PostErrorCode.INVALID_ACTION_FIELDS);
         }
     }
 }
