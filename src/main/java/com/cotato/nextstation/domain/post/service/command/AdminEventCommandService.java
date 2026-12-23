@@ -42,9 +42,9 @@ public class AdminEventCommandService {
 
     public void updateEvent(Long memberId, Long postId, AdminEventRequest request) {
         adminGuard.requireAdmin(memberId);
-        imageCommandService.validateEventImageUrl(request.imageUrl());
 
         Post post = getEventForUpdate(memberId, postId);
+        imageCommandService.validateEventImageUrl(request.imageUrl());
         String previousImageUrl = post.getImageUrl();
         post.updateEvent(
                 request.title(), request.imageUrl(), request.startAt(), request.endAt(),

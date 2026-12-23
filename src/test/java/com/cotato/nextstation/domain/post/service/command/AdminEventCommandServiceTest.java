@@ -160,6 +160,18 @@ class AdminEventCommandServiceTest {
         assertPostNotFound();
     }
 
+    @Test
+    @DisplayName("존재하지 않는 글은 이미지 URL 형식이 잘못됐어도 404가 우선이고 이미지는 검증하지 않는다")
+    void updateEvent_notFound_takesPriorityOverInvalidImageUrl() {
+        given(postRepository.findByIdForUpdate(POST_ID)).willReturn(Optional.empty());
+        AdminEventRequest request = new AdminEventRequest("제목", "https://evil.example.org/a.jpg",
+                List.of(new PostSectionRequest("소제목", "본문")), null, null, null, PostTarget.IOS, START_AT, END_AT, false);
+
+        assertThatThrownBy(() -> adminEventCommandService.updateEvent(ADMIN_ID, POST_ID, request))
+                .extracting("errorCode").isEqualTo(PostErrorCode.POST_NOT_FOUND);
+        then(imageCommandService).shouldHaveNoInteractions();
+    }
+
     @ParameterizedTest
     @EnumSource(value = PostType.class, names = "EVENT", mode = EnumSource.Mode.EXCLUDE)
     @DisplayName("이벤트가 아닌 글은 이벤트 API로 수정, 삭제할 수 없다")
