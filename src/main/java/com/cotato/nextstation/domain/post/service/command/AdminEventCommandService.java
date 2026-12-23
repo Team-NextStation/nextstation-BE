@@ -13,6 +13,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Slf4j
 @Service
@@ -43,10 +45,15 @@ public class AdminEventCommandService {
         imageCommandService.validateEventImageUrl(request.imageUrl());
 
         Post post = getEventForUpdate(memberId, postId);
+        String previousImageUrl = post.getImageUrl();
         post.updateEvent(
                 request.title(), request.imageUrl(), request.startAt(), request.endAt(),
                 request.isPopup(), request.target(), request.actionType(), request.actionLabel(), request.actionUrl());
         postSectionCommandService.replaceSections(post, request.sections());
+
+        if (!previousImageUrl.equals(request.imageUrl())) {
+            scheduleImageDeletion(previousImageUrl, memberId);
+        }
 
         log.info("이벤트 수정 완료: memberId={}, postId={}", memberId, postId);
     }
@@ -55,8 +62,11 @@ public class AdminEventCommandService {
         adminGuard.requireAdmin(memberId);
 
         Post post = getEventForUpdate(memberId, postId);
+        String imageUrl = post.getImageUrl();
         postSectionCommandService.deleteSections(post);
         postRepository.delete(post);
+
+        scheduleImageDeletion(imageUrl, memberId);
 
         log.info("이벤트 삭제 완료: memberId={}, postId={}", memberId, postId);
     }
@@ -69,5 +79,30 @@ public class AdminEventCommandService {
                     log.warn("존재하지 않거나 이벤트가 아닌 글의 수정/삭제 시도: memberId={}, postId={}", memberId, postId);
                     return new CustomException(PostErrorCode.POST_NOT_FOUND);
                 });
+    }
+
+    // 옛 이미지 S3 삭제는 트랜잭션 커밋 이후로 미룬다. 커밋 전에 지우면 S3 오류 하나로
+    // 이미 반영된 글 변경까지 롤백되고, 삭제 자체도 롤백될 경우 아직 참조 중인 이미지가 지워질 수 있다.
+    private void scheduleImageDeletion(String imageUrl, Long memberId) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            // 트랜잭션 밖에서 호출된 경우(예: 테스트)를 위한 폴백 — 정상 흐름에서는 항상 @Transactional 안이라 아래 분기를 탄다
+            deleteImage(imageUrl, memberId);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                deleteImage(imageUrl, memberId);
+            }
+        });
+    }
+
+    private void deleteImage(String imageUrl, Long memberId) {
+        try {
+            imageCommandService.deleteImage(imageUrl, memberId);
+        } catch (Exception e) {
+            // 커밋 이후 실행이라 실패해도 이벤트 등록/수정/삭제 자체는 이미 성공한 상태 — 로그만 남기고 무시한다 (S3에 orphan 파일만 남음)
+            log.warn("이벤트 이미지 삭제 실패(무시): memberId={}, imageUrl={}", memberId, imageUrl, e);
+        }
     }
 }
