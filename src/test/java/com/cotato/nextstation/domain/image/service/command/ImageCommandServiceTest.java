@@ -60,6 +60,8 @@ class ImageCommandServiceTest {
     private static final String KAKAO_PLACE_ID = "8137464";
     private static final String STATIC_PLACE_IMAGE_URL =
             "https://test-bucket.s3.ap-northeast-2.amazonaws.com/images/static/places/" + KAKAO_PLACE_ID + "/uuid.jpg";
+    private static final String STATIC_EVENT_IMAGE_URL =
+            "https://test-bucket.s3.ap-northeast-2.amazonaws.com/images/static/events/uuid.jpg";
 
     @Mock
     private S3Presigner s3Presigner;
@@ -319,6 +321,69 @@ class ImageCommandServiceTest {
                 .isInstanceOf(CustomException.class);
 
         verify(s3Presigner, never()).presignPutObject(any(PutObjectPresignRequest.class));
+    }
+
+    @Test
+    @DisplayName("EVENT 폴더 정상 요청이면 images/static/events/{uuid}.{ext} 형태의 key로 발급된다")
+    void getPresignedUrl_eventSuccess() throws Exception {
+        givenPresignedUrl("https://test-bucket.s3.ap-northeast-2.amazonaws.com/images/static/events/uuid.jpg?X-Amz-Signature=abc");
+
+        PresignedUrlResponse response = imageCommandService.getPresignedUrl(S3Folder.EVENT, MEMBER_ID, null, null, "event.jpg");
+
+        assertThat(response.imageUrl())
+                .startsWith("https://test-bucket.s3.ap-northeast-2.amazonaws.com/images/static/events/")
+                .endsWith(".jpg");
+    }
+
+    @Test
+    @DisplayName("관리자가 아니면 EVENT 폴더 presigned URL을 발급받지 못한다")
+    void getPresignedUrl_eventRequiresAdmin() {
+        org.mockito.BDDMockito.willThrow(new CustomException(GlobalErrorCode.FORBIDDEN))
+                .given(adminGuard).requireAdmin(MEMBER_ID);
+
+        assertThatThrownBy(() -> imageCommandService.getPresignedUrl(S3Folder.EVENT, MEMBER_ID, null, null, "event.jpg"))
+                .isInstanceOf(CustomException.class);
+
+        verify(s3Presigner, never()).presignPutObject(any(PutObjectPresignRequest.class));
+    }
+
+    @Test
+    @DisplayName("관리자가 이벤트 사진을 삭제하면 S3 삭제가 호출된다")
+    void deleteImage_event_admin() {
+        // when
+        imageCommandService.deleteImage(STATIC_EVENT_IMAGE_URL, MEMBER_ID);
+
+        // then
+        verify(adminGuard).requireAdmin(MEMBER_ID);
+        ArgumentCaptor<DeleteObjectRequest> captor = ArgumentCaptor.forClass(DeleteObjectRequest.class);
+        verify(s3Client).deleteObject(captor.capture());
+        assertThat(captor.getValue().key()).isEqualTo("images/static/events/uuid.jpg");
+    }
+
+    @Test
+    @DisplayName("관리자가 아니면 이벤트 사진을 삭제할 수 없다")
+    void deleteImage_event_nonAdmin() {
+        org.mockito.BDDMockito.willThrow(new CustomException(GlobalErrorCode.FORBIDDEN))
+                .given(adminGuard).requireAdmin(MEMBER_ID);
+
+        assertThatThrownBy(() -> imageCommandService.deleteImage(STATIC_EVENT_IMAGE_URL, MEMBER_ID))
+                .isInstanceOf(CustomException.class)
+                .hasMessageContaining(GlobalErrorCode.FORBIDDEN.getMessage());
+
+        verify(s3Client, never()).deleteObject(any(DeleteObjectRequest.class));
+    }
+
+    @Test
+    @DisplayName("이벤트 사진 URL 검증은 우리 버킷의 이벤트 경로만 통과시킨다")
+    void validateEventImageUrl() {
+        imageCommandService.validateEventImageUrl(STATIC_EVENT_IMAGE_URL);
+
+        assertThatThrownBy(() -> imageCommandService.validateEventImageUrl(STATIC_PLACE_IMAGE_URL))
+                .isInstanceOf(CustomException.class);
+
+        assertThatThrownBy(() -> imageCommandService.validateEventImageUrl(
+                "https://test-bucket.s3.ap-northeast-2.amazonaws.com/images/uploads/profile/1/uuid.jpg"))
+                .isInstanceOf(CustomException.class);
     }
 
     @Test
