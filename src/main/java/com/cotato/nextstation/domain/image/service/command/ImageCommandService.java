@@ -25,6 +25,7 @@ import software.amazon.awssdk.services.s3.presigner.model.PutObjectPresignReques
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Slf4j
@@ -34,7 +35,9 @@ public class ImageCommandService {
     private static final Duration PRESIGNED_URL_EXPIRATION = Duration.ofMinutes(10);
     private static final String ALLOWED_DELETE_PREFIX = "images/uploads/";
     private static final String STATIC_PLACE_DELETE_PREFIX = S3Folder.STATIC_PLACE.getPath() + "/";
+    private static final String STATIC_EVENT_DELETE_PREFIX = S3Folder.EVENT.getPath() + "/";
     private static final List<S3Folder> MEMBER_OWNED_FOLDERS = List.of(S3Folder.PROFILE, S3Folder.JOURNAL);
+    private static final Set<S3Folder> ADMIN_ONLY_FOLDERS = Set.of(S3Folder.STATIC_PLACE, S3Folder.EVENT);
 
     private final JournalRepository journalRepository;
     private final PlaceImageRepository placeImageRepository;
@@ -63,7 +66,7 @@ public class ImageCommandService {
     // Presigned URL 생성
     public PresignedUrlResponse getPresignedUrl(S3Folder folder, Long memberId, Long journalId,
                                                String kakaoPlaceId, String fileName) {
-        validatePlaceUploadPermission(folder, memberId);
+        validateAdminUploadPermission(folder, memberId);
         validateJournalOwnership(folder, memberId, journalId);
 
         String extension = getExtension(fileName);
@@ -111,6 +114,9 @@ public class ImageCommandService {
 
         if (key.startsWith(STATIC_PLACE_DELETE_PREFIX)) {
             validatePlaceImageDeletable(imageUrl, memberId);
+        } else if (key.startsWith(STATIC_EVENT_DELETE_PREFIX)) {
+            requireMemberId(memberId);
+            adminGuard.requireAdmin(memberId);
         } else if (key.startsWith(ALLOWED_DELETE_PREFIX)) {
             validateOwnership(key, memberId);
         } else {
@@ -197,6 +203,15 @@ public class ImageCommandService {
         }
     }
 
+    // 이벤트는 postId로 키를 묶지 않으므로 폴더 prefix만 확인한다.
+    public void validateEventImageUrl(String imageUrl) {
+        String key = extractKeyFromImageUrl(imageUrl);
+        if (!key.startsWith(STATIC_EVENT_DELETE_PREFIX)) {
+            log.warn("이벤트 사진 경로가 아닌 URL 요청: key={}", key);
+            throw new CustomException(ImageErrorCode.INVALID_IMAGE_URL_FORMAT);
+        }
+    }
+
     private String extractKeyFromImageUrl(String imageUrl) {
         String prefix = "https://%s.s3.%s.amazonaws.com/".formatted(bucketName, region);
         if (!imageUrl.startsWith(prefix)) {
@@ -219,6 +234,7 @@ public class ImageCommandService {
      * PROFILE: images/uploads/profile/{memberId}/{uuid}.{ext}
      * JOURNAL: images/uploads/journal/{memberId}/{journalId}/{uuid}.{ext}
      * STATIC_PLACE: images/static/places/{kakaoPlaceId}/{uuid}.{ext}
+     * EVENT: images/static/events/{uuid}.{ext}
      */
     private String createS3Key(S3Folder folder, Long memberId, Long journalId,
                                String kakaoPlaceId, String extension) {
@@ -245,6 +261,7 @@ public class ImageCommandService {
                 }
                 yield "%s/%s/%s.%s".formatted(folder.getPath(), kakaoPlaceId, uuid, extension);
             }
+            case EVENT -> "%s/%s.%s".formatted(folder.getPath(), uuid, extension);
         };
     }
 
@@ -276,8 +293,8 @@ public class ImageCommandService {
         };
     }
 
-    private void validatePlaceUploadPermission(S3Folder folder, Long memberId) {
-        if (folder != S3Folder.STATIC_PLACE) {
+    private void validateAdminUploadPermission(S3Folder folder, Long memberId) {
+        if (!ADMIN_ONLY_FOLDERS.contains(folder)) {
             return;
         }
         requireMemberId(memberId);
