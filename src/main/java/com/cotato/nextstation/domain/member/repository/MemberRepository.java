@@ -3,7 +3,9 @@ package com.cotato.nextstation.domain.member.repository;
 import com.cotato.nextstation.domain.member.entity.Member;
 import com.cotato.nextstation.domain.member.entity.MemberStatus;
 import com.cotato.nextstation.domain.moderation.dto.ReportTarget;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -32,6 +34,11 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     @Query("SELECT new com.cotato.nextstation.domain.moderation.dto.ReportTarget(mem.id, mem.nickname) "
             + "FROM Member mem WHERE mem.id = :memberId AND " + NOT_WITHDRAWN)
     Optional<ReportTarget> findReportTargetById(@Param("memberId") Long memberId);
+
+    // 한 회원의 읽음 요청을 직렬화하고 회원 영구 삭제와도 충돌하지 않게 한다.
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT m FROM Member m WHERE m.id = :memberId")
+    Optional<Member> findByIdForPostRead(@Param("memberId") Long memberId);
 
     Optional<Member> findByEmail(String email);
 
