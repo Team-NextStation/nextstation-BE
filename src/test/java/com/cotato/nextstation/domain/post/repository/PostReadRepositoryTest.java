@@ -15,17 +15,21 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
-import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.LockSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -45,6 +49,8 @@ class PostReadRepositoryTest {
     @Autowired private PostRepository postRepository;
     @Autowired private PostReadCommandService service;
     @Autowired private EntityManager entityManager;
+    @Autowired private JdbcTemplate jdbcTemplate;
+    @Autowired private PlatformTransactionManager transactionManager;
 
     @Test
     @DisplayName("복합 유니크 제약으로 같은 회원의 동일 게시글 기록을 두 번 저장할 수 없다")
@@ -93,13 +99,28 @@ class PostReadRepositoryTest {
     void concurrentRead() throws Exception {
         Member member = saveMember();
         Post post = savePost();
-        ExecutorService pool = Executors.newFixedThreadPool(2);
-        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        TransactionTemplate transaction = new TransactionTemplate(transactionManager);
+        CompletableFuture<Integer> secondSession = new CompletableFuture<>();
         try {
-            Future<?> first = pool.submit(() -> markAfterStart(start, member.getId(), post.getId()));
-            Future<?> second = pool.submit(() -> markAfterStart(start, member.getId(), post.getId()));
-            start.countDown();
-            first.get(15, TimeUnit.SECONDS);
+            Future<?> second = transaction.execute(status -> {
+                // Keep the first successful read uncommitted, including its member row lock.
+                service.markAsRead(member.getId(), post.getId(), PostPlatform.IOS);
+                int firstSessionId = sessionId();
+
+                Future<?> request = pool.submit(() -> transaction.executeWithoutResult(secondStatus -> {
+                    jdbcTemplate.execute("SET LOCK_TIMEOUT 10000");
+                    secondSession.complete(sessionId());
+                    service.markAsRead(member.getId(), post.getId(), PostPlatform.IOS);
+                }));
+
+                int secondSessionId = secondSession.orTimeout(5, TimeUnit.SECONDS).join();
+                // Observe the actual blocked SELECT, not merely whether the worker is running.
+                assertThat(awaitMemberLock(firstSessionId, secondSessionId))
+                        .as("second request waits for the first transaction's member lock")
+                        .isTrue();
+                return request;
+            }); // Commit releases the member lock before waiting for the second request.
             second.get(15, TimeUnit.SECONDS);
             assertThat(postReadRepository.findAll())
                     .filteredOn(r -> r.getMember().getId().equals(member.getId())
@@ -114,21 +135,33 @@ class PostReadRepositoryTest {
                     .isEqualTo(record.getReadAt());
         } finally {
             pool.shutdownNow();
+            assertThat(pool.awaitTermination(15, TimeUnit.SECONDS)).isTrue();
             postRepository.deleteById(post.getId());
             memberRepository.deleteById(member.getId());
         }
     }
 
-    private void markAfterStart(CountDownLatch start, Long memberId, Long postId) {
-        try {
-            if (!start.await(5, TimeUnit.SECONDS)) {
-                throw new IllegalStateException("동시 요청 시작 대기 시간 초과");
+    private int sessionId() {
+        return jdbcTemplate.queryForObject("SELECT SESSION_ID()", Integer.class);
+    }
+
+    private boolean awaitMemberLock(int blockerId, int blockedId) {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        do {
+            Integer blocked = jdbcTemplate.queryForObject("""
+                    SELECT COUNT(*)
+                    FROM INFORMATION_SCHEMA.SESSIONS
+                    WHERE SESSION_ID = ? AND BLOCKER_ID = ?
+                      AND LOWER(EXECUTING_STATEMENT) LIKE '%from member %'
+                      AND LOWER(EXECUTING_STATEMENT) LIKE '%for update%'
+                    """, Integer.class, blockedId, blockerId);
+            if (Integer.valueOf(1).equals(blocked)) {
+                return true;
             }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException(e);
-        }
-        service.markAsRead(memberId, postId, PostPlatform.IOS);
+            // Poll H2's lock metadata; elapsed time alone is never treated as evidence.
+            LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(10));
+        } while (System.nanoTime() < deadline);
+        return false;
     }
 
     private Member saveMember() {

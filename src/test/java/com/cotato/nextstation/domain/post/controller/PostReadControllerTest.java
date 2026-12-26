@@ -5,9 +5,12 @@ import com.cotato.nextstation.domain.post.exception.PostErrorCode;
 import com.cotato.nextstation.domain.post.service.command.PostReadCommandService;
 import com.cotato.nextstation.global.exception.CustomException;
 import com.cotato.nextstation.global.exception.GlobalExceptionHandler;
+import com.cotato.nextstation.global.exception.error.GlobalErrorCode;
 import com.cotato.nextstation.global.jwt.JwtProvider;
 import io.jsonwebtoken.Jwts;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -78,6 +81,27 @@ class PostReadControllerTest {
                         .header("Authorization", "Bearer token"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value(PostErrorCode.POST_NOT_FOUND.getCode()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = {0L, -1L})
+    void markAsRead_nonPositivePostId(long postId) throws Exception {
+        authenticate();
+        mockMvc.perform(put("/api/v1/posts/{postId}/read", postId).param("platform", "IOS")
+                        .header("Authorization", "Bearer token"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(GlobalErrorCode.VALIDATION_ERROR.getCode()));
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void markAsRead_nonNumericPostId() throws Exception {
+        authenticate();
+        mockMvc.perform(put("/api/v1/posts/not-a-number/read").param("platform", "IOS")
+                        .header("Authorization", "Bearer token"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(GlobalErrorCode.INVALID_REQUEST.getCode()));
+        verifyNoInteractions(service);
     }
 
     private void authenticate() {
