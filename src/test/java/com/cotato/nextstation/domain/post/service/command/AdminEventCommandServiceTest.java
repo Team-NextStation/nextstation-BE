@@ -158,6 +158,37 @@ class AdminEventCommandServiceTest {
     }
 
     @Test
+    @DisplayName("당첨자 발표가 등록된 이벤트는 수정할 수 없다")
+    void updateEvent_lockedByWinner_throws() {
+        // given
+        Post event = event();
+        given(postRepository.findByIdForUpdate(POST_ID)).willReturn(Optional.of(event));
+        given(postRepository.existsByEventId(POST_ID)).willReturn(true);
+
+        // when & then
+        assertThatThrownBy(() -> adminEventCommandService.updateEvent(ADMIN_ID, POST_ID, request("수정한 제목")))
+                .extracting("errorCode").isEqualTo(PostErrorCode.EVENT_LOCKED_BY_WINNER);
+        assertThat(event.getTitle()).isEqualTo("기존 제목");
+        then(postSectionCommandService).shouldHaveNoInteractions();
+        then(imageCommandService).shouldHaveNoInteractions();
+    }
+
+    @Test
+    @DisplayName("당첨자 발표가 등록된 이벤트는 삭제할 수 없다")
+    void deleteEvent_lockedByWinner_throws() {
+        // given
+        Post event = event();
+        given(postRepository.findByIdForUpdate(POST_ID)).willReturn(Optional.of(event));
+        given(postRepository.existsByEventId(POST_ID)).willReturn(true);
+
+        // when & then
+        assertThatThrownBy(() -> adminEventCommandService.deleteEvent(ADMIN_ID, POST_ID))
+                .extracting("errorCode").isEqualTo(PostErrorCode.EVENT_LOCKED_BY_WINNER);
+        then(postSectionCommandService).shouldHaveNoInteractions();
+        then(postRepository).should(never()).delete(any(Post.class));
+    }
+
+    @Test
     @DisplayName("이벤트를 삭제하면 항목을 먼저 지우고 글을 지운 뒤 이미지도 삭제한다")
     void deleteEvent_success() {
         // given
