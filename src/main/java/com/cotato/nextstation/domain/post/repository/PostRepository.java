@@ -18,4 +18,11 @@ public interface PostRepository extends JpaRepository<Post, Long> {
     Optional<Post> findByIdForUpdate(@Param("postId") Long postId);
 
     boolean existsByImageUrl(String imageUrl);
+
+    boolean existsByEventId(Long eventId);
+
+    // 당첨자 발표는 eventId로만 조회되므로(자신의 postId를 클라이언트가 모름) 수정·삭제 전에 이 쿼리로 잠근다.
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT p FROM Post p WHERE p.eventId = :eventId")
+    Optional<Post> findByEventIdForUpdate(@Param("eventId") Long eventId);
 }

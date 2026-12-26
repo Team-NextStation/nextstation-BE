@@ -157,6 +157,29 @@ public class Post extends BaseTimeEntity {
         this.actionUrl = actionUrl;
     }
 
+    // 노출 대상은 대상 이벤트의 노출 대상을 그대로 따른다. 이벤트는 발표가 등록되면 수정이 막히므로
+    // (AdminEventCommandService) 생성 시점에만 받으면 되고, 이후 별도로 동기화할 필요가 없다.
+    public static Post winner(Long authorId, Long eventId, String title, LocalDateTime startAt, LocalDateTime eventEndAt,
+                              PostTarget target) {
+        validateWinnerPeriod(startAt, eventEndAt);
+        return Post.builder()
+                .type(PostType.WINNER)
+                .authorId(authorId)
+                .eventId(eventId)
+                .title(title)
+                .startAt(startAt)
+                .isPopup(false)
+                .target(target)
+                .build();
+    }
+
+    // 작성자는 최초 등록한 관리자로 유지. eventId·target은 글의 정체성이라 수정으로 바꿀 수 없다.
+    public void updateWinner(String title, LocalDateTime startAt, LocalDateTime eventEndAt) {
+        validateWinnerPeriod(startAt, eventEndAt);
+        this.title = title;
+        this.startAt = startAt;
+    }
+
     // 시작 시각 정각부터 게시 중, 종료 시각 정각부터 종료로 간주
     public PostStatus getStatus(LocalDateTime now) {
         if (now.isBefore(startAt)) {
@@ -171,6 +194,15 @@ public class Post extends BaseTimeEntity {
     private static void validatePeriod(LocalDateTime startAt, LocalDateTime endAt) {
         if (endAt != null && !endAt.isAfter(startAt)) {
             throw new CustomException(PostErrorCode.INVALID_POST_PERIOD);
+        }
+    }
+
+    // 발표 일시는 이벤트 종료 일시와 같거나 늦어야 한다 (이벤트 종료와 동시에 발표되는 것은 허용).
+    // eventEndAt은 API로 생성되는 이벤트라면 항상 존재하지만(AdminEventRequest.endAt이 필수),
+    // 이 팩토리 자체는 그 전제에 의존하지 않도록 null도 "비교 불가 → 거부"로 안전하게 처리한다.
+    private static void validateWinnerPeriod(LocalDateTime startAt, LocalDateTime eventEndAt) {
+        if (eventEndAt == null || startAt.isBefore(eventEndAt)) {
+            throw new CustomException(PostErrorCode.INVALID_WINNER_PERIOD);
         }
     }
 
