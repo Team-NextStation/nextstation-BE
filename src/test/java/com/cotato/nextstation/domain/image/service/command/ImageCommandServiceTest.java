@@ -409,6 +409,18 @@ class ImageCommandServiceTest {
     }
 
     @Test
+    @DisplayName("쿼리나 프래그먼트가 붙은 이벤트 이미지 URL은 같은 객체를 가리켜도 거부한다")
+    void validateEventImageUrl_rejectsQueryAndFragment() {
+        assertThatThrownBy(() -> imageCommandService.validateEventImageUrl(STATIC_EVENT_IMAGE_URL + "?v=2"))
+                .isInstanceOf(CustomException.class)
+                .hasMessageContaining(ImageErrorCode.INVALID_IMAGE_URL_FORMAT.getMessage());
+
+        assertThatThrownBy(() -> imageCommandService.validateEventImageUrl(STATIC_EVENT_IMAGE_URL + "#preview"))
+                .isInstanceOf(CustomException.class)
+                .hasMessageContaining(ImageErrorCode.INVALID_IMAGE_URL_FORMAT.getMessage());
+    }
+
+    @Test
     @DisplayName("장소 사진 URL 검증은 우리 버킷에서 해당 장소 앞으로 발급된 경로만 통과시킨다")
     void validatePlaceImageUrl() {
         String valid = "https://test-bucket.s3.ap-northeast-2.amazonaws.com/images/static/places/8137464/uuid.jpg";

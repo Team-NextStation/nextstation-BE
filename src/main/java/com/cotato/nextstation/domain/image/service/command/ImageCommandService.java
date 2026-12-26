@@ -231,9 +231,15 @@ public class ImageCommandService {
         }
     }
 
+    // 쿼리·프래그먼트가 붙으면 실제로는 같은 객체를 가리켜도 문자열 비교(ex. 이전/새 imageUrl 비교)에서
+    // 다른 이미지로 오인되어 교체·삭제 로직이 엉뚱한 객체를 지울 수 있으므로, 정규형이 아닌 URL은 받지 않는다.
     private String extractKeyFromImageUrl(String imageUrl) {
         String prefix = "https://%s.s3.%s.amazonaws.com/".formatted(bucketName, region);
         if (!imageUrl.startsWith(prefix)) {
+            throw new CustomException(ImageErrorCode.INVALID_IMAGE_URL_FORMAT);
+        }
+        if (imageUrl.indexOf('?') >= 0 || imageUrl.indexOf('#') >= 0) {
+            log.warn("쿼리 또는 프래그먼트가 포함된 이미지 URL 요청: imageUrl={}", imageUrl);
             throw new CustomException(ImageErrorCode.INVALID_IMAGE_URL_FORMAT);
         }
         return imageUrl.substring(prefix.length());

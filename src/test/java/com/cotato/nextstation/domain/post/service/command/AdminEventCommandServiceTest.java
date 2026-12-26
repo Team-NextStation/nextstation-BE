@@ -1,5 +1,6 @@
 package com.cotato.nextstation.domain.post.service.command;
 
+import com.cotato.nextstation.domain.image.exception.ImageErrorCode;
 import com.cotato.nextstation.domain.image.service.command.ImageCommandService;
 import com.cotato.nextstation.domain.member.service.query.AdminGuard;
 import com.cotato.nextstation.domain.post.dto.request.AdminEventRequest;
@@ -133,6 +134,27 @@ class AdminEventCommandServiceTest {
 
         // then
         then(imageCommandService).should().deleteImage(IMAGE_URL, ADMIN_ID);
+    }
+
+    @Test
+    @DisplayName("같은 이미지에 쿼리·프래그먼트만 붙여 보내면 400이고, 항목 교체나 이미지 삭제가 일어나지 않는다")
+    void updateEvent_imageUrlWithFragment_rejectedBeforeAnyChange() {
+        // given: 이미지 자체는 바뀌지 않았지만 프래그먼트가 붙은 요청 — ImageCommandService가 이를 거부한다고 가정
+        Post event = event();
+        String decoratedImageUrl = IMAGE_URL + "#preview";
+        AdminEventRequest request = new AdminEventRequest("수정한 제목", decoratedImageUrl,
+                List.of(new PostSectionRequest("소제목", "본문")), null, null, null, PostTarget.IOS, START_AT, END_AT, false);
+        given(postRepository.findByIdForUpdate(POST_ID)).willReturn(Optional.of(event));
+        willThrow(new CustomException(ImageErrorCode.INVALID_IMAGE_URL_FORMAT))
+                .given(imageCommandService).validateEventImageUrl(decoratedImageUrl);
+
+        // when & then
+        assertThatThrownBy(() -> adminEventCommandService.updateEvent(ADMIN_ID, POST_ID, request))
+                .extracting("errorCode")
+                .isEqualTo(ImageErrorCode.INVALID_IMAGE_URL_FORMAT);
+        assertThat(event.getTitle()).isEqualTo("기존 제목");
+        then(postSectionCommandService).shouldHaveNoInteractions();
+        then(imageCommandService).should(never()).deleteImage(anyString(), anyLong());
     }
 
     @Test
