@@ -1,6 +1,8 @@
 package com.cotato.nextstation.domain.post.controller;
 
+import com.cotato.nextstation.domain.post.dto.response.AdminPostCardResponse;
 import com.cotato.nextstation.domain.post.dto.response.AdminPostDetailResponse;
+import com.cotato.nextstation.domain.post.dto.response.AdminPostListResponse;
 import com.cotato.nextstation.domain.post.dto.response.PostSectionResponse;
 import com.cotato.nextstation.domain.post.enums.PostStatus;
 import com.cotato.nextstation.domain.post.enums.PostTarget;
@@ -52,6 +54,81 @@ class AdminPostControllerTest {
     void authenticateAsMember1() {
         given(jwtProvider.parseClaims(TOKEN)).willReturn(
                 Jwts.claims().subject("1").add("purpose", "ACCESS").build());
+    }
+
+    @Test
+    @DisplayName("목록을 조회하면 200과 카드 목록, 다음 커서를 반환한다")
+    void getPosts_success() throws Exception {
+        given(adminPostQueryService.getPosts(1L, PostType.EVENT, PostStatus.PUBLISHED, "새해", "cursor-value", 20))
+                .willReturn(new AdminPostListResponse(List.of(new AdminPostCardResponse(
+                        10L, PostType.EVENT, PostStatus.PUBLISHED, "새해 이벤트", "새해를 맞아", "https://example.com/event.png",
+                        LocalDateTime.of(2027, 1, 1, 0, 0), LocalDateTime.of(2027, 1, 31, 23, 59), PostTarget.ALL,
+                        "환승이", false)), "next-cursor", true));
+
+        mockMvc.perform(get("/api/v1/admin/posts")
+                        .header("Authorization", "Bearer " + TOKEN)
+                        .param("type", "EVENT")
+                        .param("status", "PUBLISHED")
+                        .param("keyword", "새해")
+                        .param("cursor", "cursor-value")
+                        .param("size", "20"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.posts[0].postId").value(10))
+                .andExpect(jsonPath("$.data.posts[0].status").value("PUBLISHED"))
+                .andExpect(jsonPath("$.data.posts[0].preview").value("새해를 맞아"))
+                .andExpect(jsonPath("$.data.posts[0].winnerAnnounced").value(false))
+                .andExpect(jsonPath("$.data.nextCursor").value("next-cursor"))
+                .andExpect(jsonPath("$.data.hasNext").value(true));
+    }
+
+    @Test
+    @DisplayName("글 종류가 없으면 400을 반환한다")
+    void getPosts_missingType() throws Exception {
+        mockMvc.perform(get("/api/v1/admin/posts")
+                        .header("Authorization", "Bearer " + TOKEN))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(GlobalErrorCode.INVALID_REQUEST.getCode()));
+
+        verifyNoInteractions(adminPostQueryService);
+    }
+
+    @Test
+    @DisplayName("존재하지 않는 게시 상태면 400을 반환한다")
+    void getPosts_unknownStatus() throws Exception {
+        mockMvc.perform(get("/api/v1/admin/posts")
+                        .header("Authorization", "Bearer " + TOKEN)
+                        .param("type", "NOTICE")
+                        .param("status", "HIDDEN"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(GlobalErrorCode.INVALID_REQUEST.getCode()));
+
+        verifyNoInteractions(adminPostQueryService);
+    }
+
+    @Test
+    @DisplayName("페이지 크기가 50을 넘으면 400을 반환한다")
+    void getPosts_sizeTooLarge() throws Exception {
+        mockMvc.perform(get("/api/v1/admin/posts")
+                        .header("Authorization", "Bearer " + TOKEN)
+                        .param("type", "NOTICE")
+                        .param("size", "51"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(GlobalErrorCode.VALIDATION_ERROR.getCode()));
+
+        verifyNoInteractions(adminPostQueryService);
+    }
+
+    @Test
+    @DisplayName("목록 조회도 관리자가 아니면 403을 반환한다")
+    void getPosts_forbidden() throws Exception {
+        given(adminPostQueryService.getPosts(1L, PostType.NOTICE, null, null, null, null))
+                .willThrow(new CustomException(GlobalErrorCode.FORBIDDEN));
+
+        mockMvc.perform(get("/api/v1/admin/posts")
+                        .header("Authorization", "Bearer " + TOKEN)
+                        .param("type", "NOTICE"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(GlobalErrorCode.FORBIDDEN.getCode()));
     }
 
     @Test

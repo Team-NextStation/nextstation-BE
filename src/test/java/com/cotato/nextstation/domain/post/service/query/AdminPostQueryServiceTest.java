@@ -4,7 +4,9 @@ import com.cotato.nextstation.domain.member.entity.Member;
 import com.cotato.nextstation.domain.member.repository.MemberRepository;
 import com.cotato.nextstation.domain.member.service.query.AdminGuard;
 import com.cotato.nextstation.domain.post.converter.AdminPostConverter;
+import com.cotato.nextstation.domain.post.dto.response.AdminPostCardResponse;
 import com.cotato.nextstation.domain.post.dto.response.AdminPostDetailResponse;
+import com.cotato.nextstation.domain.post.dto.response.AdminPostListResponse;
 import com.cotato.nextstation.domain.post.dto.response.PostSectionResponse;
 import com.cotato.nextstation.domain.post.entity.Post;
 import com.cotato.nextstation.domain.post.entity.PostSection;
@@ -14,9 +16,11 @@ import com.cotato.nextstation.domain.post.enums.PostTarget;
 import com.cotato.nextstation.domain.post.enums.PostType;
 import com.cotato.nextstation.domain.post.exception.PostErrorCode;
 import com.cotato.nextstation.domain.post.repository.PostRepository;
+import com.cotato.nextstation.domain.post.repository.PostRepository.AdminPostView;
 import com.cotato.nextstation.domain.post.repository.PostSectionRepository;
 import com.cotato.nextstation.global.exception.CustomException;
 import com.cotato.nextstation.global.exception.error.GlobalErrorCode;
+import com.cotato.nextstation.global.util.CursorData;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -24,6 +28,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.LocalDateTime;
@@ -32,6 +37,9 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -158,6 +166,133 @@ class AdminPostQueryServiceTest {
                 .isInstanceOf(CustomException.class)
                 .hasFieldOrPropertyWithValue("errorCode", GlobalErrorCode.FORBIDDEN);
         verifyNoInteractions(postRepository, postSectionRepository, memberRepository);
+    }
+
+    @Test
+    @DisplayName("목록을 조회하면 한 건 더 조회해 다음 페이지 여부를 판단하고 마지막 글로 커서를 만든다")
+    void getPosts_hasNext() {
+        // given
+        given(postRepository.findAdminPosts(eq(PostType.NOTICE), isNull(), isNull(), any(LocalDateTime.class),
+                isNull(), isNull(), eq(PageRequest.of(0, 3))))
+                .willReturn(List.of(view(3L, START_AT), view(2L, START_AT), view(1L, START_AT.minusDays(1))));
+
+        // when
+        AdminPostListResponse response = adminPostQueryService.getPosts(ADMIN_ID, PostType.NOTICE, null, null, null, 2);
+
+        // then
+        assertThat(response.posts()).extracting(AdminPostCardResponse::postId).containsExactly(3L, 2L);
+        assertThat(response.hasNext()).isTrue();
+        assertThat(CursorData.decode(response.nextCursor())).isEqualTo(new CursorData(2L, null, START_AT));
+    }
+
+    @Test
+    @DisplayName("마지막 페이지면 다음 커서가 없고, 카드에 게시 상태와 발표 완료 여부를 담는다")
+    void getPosts_lastPage() {
+        // given
+        given(postRepository.findAdminPosts(eq(PostType.EVENT), isNull(), isNull(), any(LocalDateTime.class),
+                isNull(), isNull(), eq(PageRequest.of(0, 11))))
+                .willReturn(List.of(view(1L, START_AT)));
+
+        // when
+        AdminPostListResponse response = adminPostQueryService.getPosts(ADMIN_ID, PostType.EVENT, null, null, null, null);
+
+        // then
+        assertThat(response.hasNext()).isFalse();
+        assertThat(response.nextCursor()).isNull();
+        assertThat(response.posts()).singleElement()
+                .satisfies(card -> {
+                    assertThat(card.status()).isEqualTo(PostStatus.PUBLISHED);
+                    assertThat(card.preview()).isEqualTo("미리보기");
+                    assertThat(card.winnerAnnounced()).isTrue();
+                });
+    }
+
+    @Test
+    @DisplayName("상태, 검색어, 커서를 쿼리 조건으로 넘기고 검색어는 공백을 지우고 %와 _를 이스케이프한다")
+    void getPosts_passesConditions() {
+        // given
+        String cursor = new CursorData(5L, null, START_AT).encode();
+        given(postRepository.findAdminPosts(eq(PostType.NOTICE), eq("ENDED"), eq("50!%!_"), any(LocalDateTime.class),
+                eq(START_AT), eq(5L), eq(PageRequest.of(0, 11))))
+                .willReturn(List.of());
+
+        // when
+        AdminPostListResponse response = adminPostQueryService.getPosts(
+                ADMIN_ID, PostType.NOTICE, PostStatus.ENDED, " 50%_ ", cursor, null);
+
+        // then
+        assertThat(response.posts()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("검색어가 공백뿐이면 검색 조건 없이 조회한다")
+    void getPosts_blankKeyword() {
+        // given
+        given(postRepository.findAdminPosts(eq(PostType.NOTICE), isNull(), isNull(), any(LocalDateTime.class),
+                isNull(), isNull(), eq(PageRequest.of(0, 11))))
+                .willReturn(List.of());
+
+        // when
+        AdminPostListResponse response = adminPostQueryService.getPosts(ADMIN_ID, PostType.NOTICE, null, "  ", null, null);
+
+        // then
+        assertThat(response.posts()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("시작 일시가 없는 커서면 예외가 발생한다")
+    void getPosts_invalidCursor() {
+        // given
+        String cursor = new CursorData(5L, 10L, null).encode();
+
+        // when & then
+        assertThatThrownBy(() -> adminPostQueryService.getPosts(ADMIN_ID, PostType.NOTICE, null, null, cursor, null))
+                .isInstanceOf(CustomException.class)
+                .hasFieldOrPropertyWithValue("errorCode", GlobalErrorCode.INVALID_CURSOR);
+        verifyNoInteractions(postRepository);
+    }
+
+    @Test
+    @DisplayName("당첨자 발표 목록을 요청하면 예외가 발생한다")
+    void getPosts_winnerType() {
+        // when & then
+        assertThatThrownBy(() -> adminPostQueryService.getPosts(ADMIN_ID, PostType.WINNER, null, null, null, null))
+                .isInstanceOf(CustomException.class)
+                .hasFieldOrPropertyWithValue("errorCode", GlobalErrorCode.INVALID_REQUEST);
+        verifyNoInteractions(postRepository);
+    }
+
+    @Test
+    @DisplayName("관리자가 아니면 목록을 조회하지 않고 예외가 발생한다")
+    void getPosts_forbidden() {
+        // given
+        willThrow(new CustomException(GlobalErrorCode.FORBIDDEN)).given(adminGuard).requireAdmin(ADMIN_ID);
+
+        // when & then
+        assertThatThrownBy(() -> adminPostQueryService.getPosts(ADMIN_ID, PostType.NOTICE, null, null, null, null))
+                .isInstanceOf(CustomException.class)
+                .hasFieldOrPropertyWithValue("errorCode", GlobalErrorCode.FORBIDDEN);
+        verifyNoInteractions(postRepository);
+    }
+
+    private AdminPostView view(Long postId, LocalDateTime startAt) {
+        return new TestAdminPostView(postId, PostType.NOTICE, "제목", "미리보기", null,
+                startAt, END_AT, PostTarget.ALL, "환승이", true);
+    }
+
+    private record TestAdminPostView(Long postId, PostType type, String title, String preview, String imageUrl,
+                                     LocalDateTime startAt, LocalDateTime endAt, PostTarget target,
+                                     String authorNickname, Boolean winnerAnnounced) implements AdminPostView {
+        public Long getPostId() { return postId; }
+        public PostType getType() { return type; }
+        public String getTitle() { return title; }
+        public String getPreview() { return preview; }
+        public String getImageUrl() { return imageUrl; }
+        public LocalDateTime getStartAt() { return startAt; }
+        public LocalDateTime getEndAt() { return endAt; }
+        public PostTarget getTarget() { return target; }
+        public String getAuthorNickname() { return authorNickname; }
+        public Boolean getWinnerAnnounced() { return winnerAnnounced; }
     }
 
     // 이벤트와 당첨자 발표는 생성 메서드가 아직 없어 공지를 만든 뒤 종류만 바꾼다.
