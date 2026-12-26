@@ -1,12 +1,17 @@
 package com.cotato.nextstation.domain.post.repository;
 
 import com.cotato.nextstation.domain.post.entity.Post;
+import com.cotato.nextstation.domain.post.enums.PostTarget;
+import com.cotato.nextstation.domain.post.enums.PostType;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 public interface PostRepository extends JpaRepository<Post, Long> {
@@ -16,4 +21,58 @@ public interface PostRepository extends JpaRepository<Post, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT p FROM Post p WHERE p.id = :postId")
     Optional<Post> findByIdForUpdate(@Param("postId") Long postId);
+
+    /**
+     * 관리자 공지/이벤트 목록. 시작 일시 최신순이며, 시작 일시가 같으면 id로 순서를 고정해 커서가 중복·누락 없이 이어진다.
+     * <p>
+     * 상태 조건은 {@code PostStatus.of()}와 같은 경계를 쓴다. 상태를 조회 후에 거르면 페이지 크기가 맞지 않으므로 쿼리에서 거른다.
+     * 작성자 행은 탈퇴 유예가 끝나면 삭제되므로 LEFT JOIN으로 글을 유지하고, 발표 글은 이벤트당 1건(uk_post_event)이라 행이 늘지 않는다.
+     * 카드에는 한 줄만 표시되므로 첫 항목 본문은 앞 100자만 가져온다.
+     */
+    @Query("SELECT p.id AS postId, p.type AS type, p.title AS title, SUBSTRING(s.content, 1, 100) AS preview, " +
+            "p.imageUrl AS imageUrl, p.startAt AS startAt, p.endAt AS endAt, p.target AS target, " +
+            "mem.nickname AS authorNickname, CASE WHEN w.id IS NULL THEN false ELSE true END AS winnerAnnounced " +
+            "FROM Post p " +
+            "LEFT JOIN Member mem ON mem.id = p.authorId " +
+            "LEFT JOIN PostSection s ON s.post.id = p.id AND s.displayOrder = 0 " +
+            "LEFT JOIN Post w ON w.eventId = p.id " +
+            "     AND w.type = com.cotato.nextstation.domain.post.enums.PostType.WINNER AND w.startAt <= :now " +
+            "WHERE p.type = :type " +
+            "AND (:status IS NULL " +
+            "     OR (:status = 'SCHEDULED' AND p.startAt > :now) " +
+            "     OR (:status = 'PUBLISHED' AND p.startAt <= :now AND (p.endAt IS NULL OR p.endAt > :now)) " +
+            "     OR (:status = 'ENDED' AND p.endAt <= :now)) " +
+            "AND (:keyword IS NULL OR p.title LIKE CONCAT('%', :keyword, '%') ESCAPE '!') " +
+            "AND (:cursorStartAt IS NULL OR p.startAt < :cursorStartAt " +
+            "     OR (p.startAt = :cursorStartAt AND p.id < :cursorId)) " +
+            "ORDER BY p.startAt DESC, p.id DESC")
+    List<AdminPostView> findAdminPosts(@Param("type") PostType type,
+                                       @Param("status") String status,
+                                       @Param("keyword") String keyword,
+                                       @Param("now") LocalDateTime now,
+                                       @Param("cursorStartAt") LocalDateTime cursorStartAt,
+                                       @Param("cursorId") Long cursorId,
+                                       Pageable pageable);
+
+    interface AdminPostView {
+        Long getPostId();
+
+        PostType getType();
+
+        String getTitle();
+
+        String getPreview();
+
+        String getImageUrl();
+
+        LocalDateTime getStartAt();
+
+        LocalDateTime getEndAt();
+
+        PostTarget getTarget();
+
+        String getAuthorNickname();
+
+        Boolean getWinnerAnnounced();
+    }
 }

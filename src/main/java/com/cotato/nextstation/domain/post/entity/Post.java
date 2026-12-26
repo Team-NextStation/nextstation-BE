@@ -119,15 +119,8 @@ public class Post extends BaseTimeEntity {
         this.target = target;
     }
 
-    // 시작 시각 정각부터 게시 중, 종료 시각 정각부터 종료로 간주
     public PostStatus getStatus(LocalDateTime now) {
-        if (now.isBefore(startAt)) {
-            return PostStatus.SCHEDULED;
-        }
-        if (endAt != null && !now.isBefore(endAt)) {
-            return PostStatus.ENDED;
-        }
-        return PostStatus.PUBLISHED;
+        return PostStatus.of(startAt, endAt, now);
     }
 
     private static void validatePeriod(LocalDateTime startAt, LocalDateTime endAt) {
