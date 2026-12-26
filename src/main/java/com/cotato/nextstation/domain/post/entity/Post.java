@@ -157,6 +157,26 @@ public class Post extends BaseTimeEntity {
         this.actionUrl = actionUrl;
     }
 
+    public static Post winner(Long authorId, Long eventId, String title, LocalDateTime startAt, LocalDateTime eventEndAt) {
+        validateWinnerPeriod(startAt, eventEndAt);
+        return Post.builder()
+                .type(PostType.WINNER)
+                .authorId(authorId)
+                .eventId(eventId)
+                .title(title)
+                .startAt(startAt)
+                .isPopup(false)
+                .target(PostTarget.ALL)
+                .build();
+    }
+
+    // 작성자는 최초 등록한 관리자로 유지. eventId는 글의 정체성이라 수정으로 바꿀 수 없다.
+    public void updateWinner(String title, LocalDateTime startAt, LocalDateTime eventEndAt) {
+        validateWinnerPeriod(startAt, eventEndAt);
+        this.title = title;
+        this.startAt = startAt;
+    }
+
     // 시작 시각 정각부터 게시 중, 종료 시각 정각부터 종료로 간주
     public PostStatus getStatus(LocalDateTime now) {
         if (now.isBefore(startAt)) {
@@ -171,6 +191,13 @@ public class Post extends BaseTimeEntity {
     private static void validatePeriod(LocalDateTime startAt, LocalDateTime endAt) {
         if (endAt != null && !endAt.isAfter(startAt)) {
             throw new CustomException(PostErrorCode.INVALID_POST_PERIOD);
+        }
+    }
+
+    // 발표 일시는 이벤트 종료 일시와 같거나 늦어야 한다 (이벤트 종료와 동시에 발표되는 것은 허용).
+    private static void validateWinnerPeriod(LocalDateTime startAt, LocalDateTime eventEndAt) {
+        if (startAt.isBefore(eventEndAt)) {
+            throw new CustomException(PostErrorCode.INVALID_WINNER_PERIOD);
         }
     }
 
