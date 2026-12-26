@@ -44,6 +44,7 @@ public class AdminEventCommandService {
         adminGuard.requireAdmin(memberId);
 
         Post post = getEventForUpdate(memberId, postId);
+        validateNotLockedByWinner(postId);
         imageCommandService.validateEventImageUrl(request.imageUrl());
         String previousImageUrl = post.getImageUrl();
         post.updateEvent(
@@ -62,6 +63,7 @@ public class AdminEventCommandService {
         adminGuard.requireAdmin(memberId);
 
         Post post = getEventForUpdate(memberId, postId);
+        validateNotLockedByWinner(postId);
         String imageUrl = post.getImageUrl();
         postSectionCommandService.deleteSections(post);
         postRepository.delete(post);
@@ -69,6 +71,14 @@ public class AdminEventCommandService {
         scheduleImageDeletion(imageUrl, memberId);
 
         log.info("이벤트 삭제 완료: memberId={}, postId={}", memberId, postId);
+    }
+
+    // 당첨자 발표가 등록되면 발표 내용이 가리키는 원문이 바뀌거나 사라지면 안 되므로 수정·삭제를 막는다.
+    private void validateNotLockedByWinner(Long postId) {
+        if (postRepository.existsByEventId(postId)) {
+            log.warn("당첨자 발표가 등록된 이벤트의 수정/삭제 시도: postId={}", postId);
+            throw new CustomException(PostErrorCode.EVENT_LOCKED_BY_WINNER);
+        }
     }
 
     // 공지·당첨자 발표는 검증과 삭제 절차가 달라 이벤트 API로 다룰 수 없다.
