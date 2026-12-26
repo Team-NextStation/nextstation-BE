@@ -168,6 +168,14 @@ class PostTest {
     }
 
     @Test
+    @DisplayName("이벤트 종료 일시를 모르면(null) NPE 대신 발표 일시 오류로 거부한다")
+    void winner_eventEndAtNull_throwsInsteadOfNpe() {
+        assertThatThrownBy(() -> Post.winner(1L, 10L, "당첨자 발표", START_AT, null))
+                .isInstanceOf(CustomException.class)
+                .extracting("errorCode").isEqualTo(PostErrorCode.INVALID_WINNER_PERIOD);
+    }
+
+    @Test
     @DisplayName("발표 일시가 이벤트 종료 일시보다 이르면 수정할 수 없고 기존 값이 유지된다")
     void updateWinner_startAtBeforeEventEndAt_throws() {
         Post winner = Post.winner(1L, 10L, "당첨자 발표", END_AT, END_AT);
