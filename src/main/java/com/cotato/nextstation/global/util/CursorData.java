@@ -27,11 +27,17 @@ public record CursorData(Long id, Long longValue, LocalDateTime dateTimeValue) {
         if (cursor == null || cursor.isBlank()) {
             return null;
         }
+        CursorData cursorData;
         try {
             byte[] json = Base64.getUrlDecoder().decode(cursor);
-            return OBJECT_MAPPER.readValue(json, CursorData.class);
+            cursorData = OBJECT_MAPPER.readValue(json, CursorData.class);
         } catch (Exception e) {
             throw new CustomException(GlobalErrorCode.INVALID_CURSOR);
         }
+        // 커서가 JSON null이면 readValue가 예외 없이 null을 반환해 커서 생략과 구분되지 않으므로 따로 거부한다.
+        if (cursorData == null) {
+            throw new CustomException(GlobalErrorCode.INVALID_CURSOR);
+        }
+        return cursorData;
     }
 }
