@@ -219,4 +219,13 @@ public class SwaggerConfig {
                 .build();
     }
 
+    @Bean
+    public GroupedOpenApi postApi() {
+        return GroupedOpenApi.builder()
+                .group("Post")
+                .displayName("Post API")
+                .pathsToMatch("/api/v1/posts/**")
+                .build();
+    }
+
 }
