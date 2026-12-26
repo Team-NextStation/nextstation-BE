@@ -47,7 +47,7 @@ class PostRepositoryTest {
     void existsByEventId() {
         Post event = postRepository.save(Post.event(1L, "이벤트", IMAGE_URL, START_AT, END_AT,
                 true, PostTarget.ALL, null, null, null));
-        postRepository.save(Post.winner(1L, event.getId(), "당첨자 발표", END_AT, END_AT));
+        postRepository.save(Post.winner(1L, event.getId(), "당첨자 발표", END_AT, END_AT, PostTarget.ALL));
 
         assertThat(postRepository.existsByEventId(event.getId())).isTrue();
         assertThat(postRepository.existsByEventId(event.getId() + 999)).isFalse();
@@ -58,7 +58,7 @@ class PostRepositoryTest {
     void findByEventIdForUpdate() {
         Post event = postRepository.save(Post.event(1L, "이벤트", IMAGE_URL, START_AT, END_AT,
                 true, PostTarget.ALL, null, null, null));
-        Post winner = postRepository.save(Post.winner(1L, event.getId(), "당첨자 발표", END_AT, END_AT));
+        Post winner = postRepository.save(Post.winner(1L, event.getId(), "당첨자 발표", END_AT, END_AT, PostTarget.ALL));
 
         assertThat(postRepository.findByEventIdForUpdate(event.getId()))
                 .get().extracting(Post::getId).isEqualTo(winner.getId());

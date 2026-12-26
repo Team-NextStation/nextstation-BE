@@ -157,7 +157,10 @@ public class Post extends BaseTimeEntity {
         this.actionUrl = actionUrl;
     }
 
-    public static Post winner(Long authorId, Long eventId, String title, LocalDateTime startAt, LocalDateTime eventEndAt) {
+    // 노출 대상은 대상 이벤트의 노출 대상을 그대로 따른다. 이벤트는 발표가 등록되면 수정이 막히므로
+    // (AdminEventCommandService) 생성 시점에만 받으면 되고, 이후 별도로 동기화할 필요가 없다.
+    public static Post winner(Long authorId, Long eventId, String title, LocalDateTime startAt, LocalDateTime eventEndAt,
+                              PostTarget target) {
         validateWinnerPeriod(startAt, eventEndAt);
         return Post.builder()
                 .type(PostType.WINNER)
@@ -166,11 +169,11 @@ public class Post extends BaseTimeEntity {
                 .title(title)
                 .startAt(startAt)
                 .isPopup(false)
-                .target(PostTarget.ALL)
+                .target(target)
                 .build();
     }
 
-    // 작성자는 최초 등록한 관리자로 유지. eventId는 글의 정체성이라 수정으로 바꿀 수 없다.
+    // 작성자는 최초 등록한 관리자로 유지. eventId·target은 글의 정체성이라 수정으로 바꿀 수 없다.
     public void updateWinner(String title, LocalDateTime startAt, LocalDateTime eventEndAt) {
         validateWinnerPeriod(startAt, eventEndAt);
         this.title = title;

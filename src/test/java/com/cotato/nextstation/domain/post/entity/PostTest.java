@@ -140,13 +140,13 @@ class PostTest {
     }
 
     @Test
-    @DisplayName("당첨자 발표는 노출 대상 전체, 팝업 없음, 종료일 없음으로 고정 생성된다")
+    @DisplayName("당첨자 발표는 팝업 없음, 종료일 없음으로 고정 생성되고 노출 대상은 이벤트를 따른다")
     void winner_createdWithFixedFields() {
-        Post winner = Post.winner(1L, 10L, "당첨자 발표", END_AT, END_AT);
+        Post winner = winner(END_AT, END_AT, PostTarget.IOS);
 
         assertThat(winner.getType()).isEqualTo(PostType.WINNER);
         assertThat(winner.getEventId()).isEqualTo(10L);
-        assertThat(winner.getTarget()).isEqualTo(PostTarget.ALL);
+        assertThat(winner.getTarget()).isEqualTo(PostTarget.IOS);
         assertThat(winner.isPopup()).isFalse();
         assertThat(winner.getEndAt()).isNull();
     }
@@ -154,7 +154,7 @@ class PostTest {
     @Test
     @DisplayName("발표 일시가 이벤트 종료 일시와 같으면 생성할 수 있다")
     void winner_startAtEqualsEventEndAt_created() {
-        Post winner = Post.winner(1L, 10L, "당첨자 발표", END_AT, END_AT);
+        Post winner = winner(END_AT, END_AT);
 
         assertThat(winner.getStartAt()).isEqualTo(END_AT);
     }
@@ -162,7 +162,7 @@ class PostTest {
     @Test
     @DisplayName("발표 일시가 이벤트 종료 일시보다 이르면 생성할 수 없다")
     void winner_startAtBeforeEventEndAt_throws() {
-        assertThatThrownBy(() -> Post.winner(1L, 10L, "당첨자 발표", END_AT.minusMinutes(1), END_AT))
+        assertThatThrownBy(() -> winner(END_AT.minusMinutes(1), END_AT))
                 .isInstanceOf(CustomException.class)
                 .extracting("errorCode").isEqualTo(PostErrorCode.INVALID_WINNER_PERIOD);
     }
@@ -170,7 +170,7 @@ class PostTest {
     @Test
     @DisplayName("이벤트 종료 일시를 모르면(null) NPE 대신 발표 일시 오류로 거부한다")
     void winner_eventEndAtNull_throwsInsteadOfNpe() {
-        assertThatThrownBy(() -> Post.winner(1L, 10L, "당첨자 발표", START_AT, null))
+        assertThatThrownBy(() -> winner(START_AT, null))
                 .isInstanceOf(CustomException.class)
                 .extracting("errorCode").isEqualTo(PostErrorCode.INVALID_WINNER_PERIOD);
     }
@@ -178,7 +178,7 @@ class PostTest {
     @Test
     @DisplayName("발표 일시가 이벤트 종료 일시보다 이르면 수정할 수 없고 기존 값이 유지된다")
     void updateWinner_startAtBeforeEventEndAt_throws() {
-        Post winner = Post.winner(1L, 10L, "당첨자 발표", END_AT, END_AT);
+        Post winner = winner(END_AT, END_AT);
 
         assertThatThrownBy(() -> winner.updateWinner("새 제목", END_AT.minusMinutes(1), END_AT))
                 .isInstanceOf(CustomException.class)
@@ -189,7 +189,7 @@ class PostTest {
     @Test
     @DisplayName("당첨자 발표를 수정하면 제목과 발표 일시가 바뀐다")
     void updateWinner_success() {
-        Post winner = Post.winner(1L, 10L, "당첨자 발표", END_AT, END_AT);
+        Post winner = winner(END_AT, END_AT);
 
         winner.updateWinner("수정된 발표", END_AT.plusDays(1), END_AT);
 
@@ -218,5 +218,13 @@ class PostTest {
         ReflectionTestUtils.setField(post, "startAt", START_AT);
         ReflectionTestUtils.setField(post, "endAt", endAt);
         return post;
+    }
+
+    private Post winner(LocalDateTime startAt, LocalDateTime eventEndAt) {
+        return winner(startAt, eventEndAt, PostTarget.ALL);
+    }
+
+    private Post winner(LocalDateTime startAt, LocalDateTime eventEndAt, PostTarget target) {
+        return Post.winner(1L, 10L, "당첨자 발표", startAt, eventEndAt, target);
     }
 }

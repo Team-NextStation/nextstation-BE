@@ -71,6 +71,25 @@ class AdminWinnerCommandServiceTest {
     }
 
     @Test
+    @DisplayName("발표의 노출 대상은 이벤트의 노출 대상을 그대로 따른다")
+    void createWinner_targetFollowsEvent() {
+        // given
+        Post event = Post.event(ADMIN_ID, "이벤트", "https://image.test/e.jpg",
+                EVENT_START_AT, EVENT_END_AT, true, PostTarget.IOS, null, null, null);
+        ReflectionTestUtils.setField(event, "id", EVENT_ID);
+        given(postRepository.findByIdForUpdate(EVENT_ID)).willReturn(Optional.of(event));
+        given(postRepository.existsByEventId(EVENT_ID)).willReturn(false);
+        org.mockito.ArgumentCaptor<Post> captor = org.mockito.ArgumentCaptor.forClass(Post.class);
+        given(postRepository.save(captor.capture())).willReturn(winner());
+
+        // when
+        adminWinnerCommandService.createWinner(ADMIN_ID, EVENT_ID, request());
+
+        // then
+        assertThat(captor.getValue().getTarget()).isEqualTo(PostTarget.IOS);
+    }
+
+    @Test
     @DisplayName("게시 중인 이벤트에도 발표를 등록할 수 있다")
     void createWinner_publishedEvent_success() {
         // given
@@ -222,7 +241,7 @@ class AdminWinnerCommandServiceTest {
     }
 
     private Post winner() {
-        Post winner = Post.winner(ADMIN_ID, EVENT_ID, "당첨자 발표", EVENT_END_AT, EVENT_END_AT);
+        Post winner = Post.winner(ADMIN_ID, EVENT_ID, "당첨자 발표", EVENT_END_AT, EVENT_END_AT, PostTarget.ALL);
         ReflectionTestUtils.setField(winner, "id", 20L);
         return winner;
     }

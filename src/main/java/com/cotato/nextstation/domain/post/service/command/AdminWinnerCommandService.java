@@ -36,7 +36,7 @@ public class AdminWinnerCommandService {
         validateNoExistingWinner(eventId);
 
         Post winner = postRepository.save(
-                Post.winner(memberId, eventId, request.title(), request.startAt(), event.getEndAt()));
+                Post.winner(memberId, eventId, request.title(), request.startAt(), event.getEndAt(), event.getTarget()));
         postSectionCommandService.createSections(winner, List.of(new PostSectionRequest(null, request.content())));
 
         log.info("당첨자 발표 등록 완료: memberId={}, eventId={}, postId={}", memberId, eventId, winner.getId());
