@@ -27,6 +27,12 @@ logging:
   level:
     com.cotato.nextstation: INFO
     org.hibernate.SQL: warn
+  file:
+    name: /app/logs/app.log
+  logback:
+    rollingpolicy:
+      max-history: 30
+      total-size-cap: ${LOG_TOTAL_SIZE_CAP}
   discord-error:
     webhook-url: ${DISCORD_ERROR_WEBHOOK_URL}
 
