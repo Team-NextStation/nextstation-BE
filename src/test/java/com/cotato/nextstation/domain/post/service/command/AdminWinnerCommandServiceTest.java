@@ -193,13 +193,14 @@ class AdminWinnerCommandServiceTest {
         Post winner = winner();
         given(postRepository.findByIdForUpdate(EVENT_ID)).willReturn(Optional.of(event));
         given(postRepository.findByEventIdForUpdate(EVENT_ID)).willReturn(Optional.of(winner));
-        AdminWinnerRequest request = new AdminWinnerRequest("수정된 발표", "수정된 본문", EVENT_END_AT);
+        AdminWinnerRequest request = new AdminWinnerRequest("수정된 발표", "수정된 본문", EVENT_END_AT.plusDays(1));
 
         // when
         adminWinnerCommandService.updateWinner(ADMIN_ID, EVENT_ID, request);
 
         // then
         assertThat(winner.getTitle()).isEqualTo("수정된 발표");
+        assertThat(winner.getStartAt()).isEqualTo(request.startAt());
         then(postSectionCommandService).should()
                 .replaceSections(winner, List.of(new PostSectionRequest(null, "수정된 본문")));
     }
