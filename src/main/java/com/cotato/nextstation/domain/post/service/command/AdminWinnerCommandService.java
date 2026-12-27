@@ -35,6 +35,7 @@ public class AdminWinnerCommandService {
         validateEventPublishable(eventId, event);
         validateNoExistingWinner(eventId);
 
+        // 발표 글의 노출 종료 시각을 이벤트와 동기화한다 (발표만 따로 더 오래/짧게 노출되지 않도록).
         Post winner = postRepository.save(
                 Post.winner(memberId, eventId, request.title(), request.startAt(), event.getEndAt(), event.getTarget()));
         postSectionCommandService.createSections(winner, List.of(new PostSectionRequest(null, request.content())));
@@ -48,6 +49,7 @@ public class AdminWinnerCommandService {
 
         Post event = getEventForWinner(memberId, eventId);
         Post winner = getWinnerForUpdate(memberId, eventId);
+        // 발표 글의 노출 종료 시각을 이벤트와 동기화한다 (발표만 따로 더 오래/짧게 노출되지 않도록).
         winner.updateWinner(request.title(), request.startAt(), event.getEndAt());
         postSectionCommandService.replaceSections(winner, List.of(new PostSectionRequest(null, request.content())));
 
