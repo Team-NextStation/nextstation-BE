@@ -47,7 +47,7 @@ public class AdminWinnerController {
     @SecurityRequirement(name = "accessTokenAuth")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "등록 성공"),
-            @ApiResponse(responseCode = "400", description = "요청 값 검증 실패 (`GlobalErrorCode.VALIDATION_ERROR`) 또는 발표 일시가 이벤트 종료 일시보다 이름 (`PostErrorCode.INVALID_WINNER_PERIOD`)"),
+            @ApiResponse(responseCode = "400", description = "요청 값 검증 실패 (`GlobalErrorCode.VALIDATION_ERROR`), 발표 일시가 이벤트 종료 일시보다 이름 (`PostErrorCode.INVALID_WINNER_PERIOD`) 또는 이벤트에 게시 종료 일시가 없음 (`PostErrorCode.EVENT_END_AT_REQUIRED_FOR_WINNER`)"),
             @ApiResponse(responseCode = "401", description = "accessToken 누락, 위변조 또는 만료 (`GlobalErrorCode.UNAUTHORIZED`, `GlobalErrorCode.INVALID_TOKEN`, `GlobalErrorCode.EXPIRED_TOKEN`)"),
             @ApiResponse(responseCode = "403", description = "관리자가 아님 (`GlobalErrorCode.FORBIDDEN`)"),
             @ApiResponse(responseCode = "404", description = "존재하지 않거나 이벤트가 아닌 글 (`PostErrorCode.POST_NOT_FOUND`)"),
@@ -72,7 +72,7 @@ public class AdminWinnerController {
     @SecurityRequirement(name = "accessTokenAuth")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "수정 성공"),
-            @ApiResponse(responseCode = "400", description = "요청 값 검증 실패 (`GlobalErrorCode.VALIDATION_ERROR`) 또는 발표 일시가 이벤트 종료 일시보다 이름 (`PostErrorCode.INVALID_WINNER_PERIOD`)"),
+            @ApiResponse(responseCode = "400", description = "요청 값 검증 실패 (`GlobalErrorCode.VALIDATION_ERROR`), 발표 일시가 이벤트 종료 일시보다 이름 (`PostErrorCode.INVALID_WINNER_PERIOD`) 또는 이벤트에 게시 종료 일시가 없음 (`PostErrorCode.EVENT_END_AT_REQUIRED_FOR_WINNER`)"),
             @ApiResponse(responseCode = "401", description = "accessToken 누락, 위변조 또는 만료 (`GlobalErrorCode.UNAUTHORIZED`, `GlobalErrorCode.INVALID_TOKEN`, `GlobalErrorCode.EXPIRED_TOKEN`)"),
             @ApiResponse(responseCode = "403", description = "관리자가 아님 (`GlobalErrorCode.FORBIDDEN`)"),
             @ApiResponse(responseCode = "404", description = "존재하지 않는 이벤트 또는 발표 (`PostErrorCode.POST_NOT_FOUND`)"),

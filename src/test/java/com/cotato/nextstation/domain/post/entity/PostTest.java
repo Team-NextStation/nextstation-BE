@@ -168,11 +168,11 @@ class PostTest {
     }
 
     @Test
-    @DisplayName("이벤트 종료 일시를 모르면(null) NPE 대신 발표 일시 오류로 거부한다")
-    void winner_eventEndAtNull_throwsInsteadOfNpe() {
+    @DisplayName("이벤트 종료 일시가 없으면(null) NPE 대신 전용 에러코드로 거부한다")
+    void winner_eventEndAtNull_throwsEventEndAtRequired() {
         assertThatThrownBy(() -> winner(START_AT, null))
                 .isInstanceOf(CustomException.class)
-                .extracting("errorCode").isEqualTo(PostErrorCode.INVALID_WINNER_PERIOD);
+                .extracting("errorCode").isEqualTo(PostErrorCode.EVENT_END_AT_REQUIRED_FOR_WINNER);
     }
 
     @Test

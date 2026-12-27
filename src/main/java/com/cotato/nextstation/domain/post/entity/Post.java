@@ -198,10 +198,12 @@ public class Post extends BaseTimeEntity {
     }
 
     // 발표 일시는 이벤트 종료 일시와 같거나 늦어야 한다 (이벤트 종료와 동시에 발표되는 것은 허용).
-    // eventEndAt은 API로 생성되는 이벤트라면 항상 존재하지만(AdminEventRequest.endAt이 필수),
-    // 이 팩토리 자체는 그 전제에 의존하지 않도록 null도 "비교 불가 → 거부"로 안전하게 처리한다.
+    // 종료 일시가 없는(상시) 이벤트는 비교 자체가 불가능하므로 기간 문제와는 다른 원인으로 별도 거부한다.
     private static void validateWinnerPeriod(LocalDateTime startAt, LocalDateTime eventEndAt) {
-        if (eventEndAt == null || startAt.isBefore(eventEndAt)) {
+        if (eventEndAt == null) {
+            throw new CustomException(PostErrorCode.EVENT_END_AT_REQUIRED_FOR_WINNER);
+        }
+        if (startAt.isBefore(eventEndAt)) {
             throw new CustomException(PostErrorCode.INVALID_WINNER_PERIOD);
         }
     }
