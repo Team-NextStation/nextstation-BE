@@ -8,6 +8,7 @@ import com.cotato.nextstation.domain.journal.repository.JournalRepository;
 import com.cotato.nextstation.domain.member.entity.Member;
 import com.cotato.nextstation.domain.member.service.query.AdminGuard;
 import com.cotato.nextstation.domain.place.repository.PlaceImageRepository;
+import com.cotato.nextstation.domain.post.repository.PostRepository;
 import com.cotato.nextstation.global.exception.error.GlobalErrorCode;
 import com.cotato.nextstation.global.exception.CustomException;
 import org.junit.jupiter.api.BeforeEach;
@@ -60,6 +61,8 @@ class ImageCommandServiceTest {
     private static final String KAKAO_PLACE_ID = "8137464";
     private static final String STATIC_PLACE_IMAGE_URL =
             "https://test-bucket.s3.ap-northeast-2.amazonaws.com/images/static/places/" + KAKAO_PLACE_ID + "/uuid.jpg";
+    private static final String STATIC_EVENT_IMAGE_URL =
+            "https://test-bucket.s3.ap-northeast-2.amazonaws.com/images/static/events/uuid.jpg";
 
     @Mock
     private S3Presigner s3Presigner;
@@ -74,6 +77,9 @@ class ImageCommandServiceTest {
     private PlaceImageRepository placeImageRepository;
 
     @Mock
+    private PostRepository postRepository;
+
+    @Mock
     private AdminGuard adminGuard;
 
     private ImageCommandService imageCommandService;
@@ -82,7 +88,7 @@ class ImageCommandServiceTest {
     @BeforeEach
     void setUp() {
         imageCommandService = new ImageCommandService(
-                s3Presigner, s3Client, journalRepository, placeImageRepository, adminGuard, BUCKET_NAME, REGION);
+                s3Presigner, s3Client, journalRepository, placeImageRepository, postRepository, adminGuard, BUCKET_NAME, REGION);
     }
 
     private void givenPresignedUrl(String url) throws Exception {
@@ -319,6 +325,99 @@ class ImageCommandServiceTest {
                 .isInstanceOf(CustomException.class);
 
         verify(s3Presigner, never()).presignPutObject(any(PutObjectPresignRequest.class));
+    }
+
+    @Test
+    @DisplayName("EVENT 폴더 정상 요청이면 images/static/events/{uuid}.{ext} 형태의 key로 발급된다")
+    void getPresignedUrl_eventSuccess() throws Exception {
+        givenPresignedUrl("https://test-bucket.s3.ap-northeast-2.amazonaws.com/images/static/events/uuid.jpg?X-Amz-Signature=abc");
+
+        PresignedUrlResponse response = imageCommandService.getPresignedUrl(S3Folder.EVENT, MEMBER_ID, null, null, "event.jpg");
+
+        assertThat(response.imageUrl())
+                .startsWith("https://test-bucket.s3.ap-northeast-2.amazonaws.com/images/static/events/")
+                .endsWith(".jpg");
+    }
+
+    @Test
+    @DisplayName("관리자가 아니면 EVENT 폴더 presigned URL을 발급받지 못한다")
+    void getPresignedUrl_eventRequiresAdmin() {
+        org.mockito.BDDMockito.willThrow(new CustomException(GlobalErrorCode.FORBIDDEN))
+                .given(adminGuard).requireAdmin(MEMBER_ID);
+
+        assertThatThrownBy(() -> imageCommandService.getPresignedUrl(S3Folder.EVENT, MEMBER_ID, null, null, "event.jpg"))
+                .isInstanceOf(CustomException.class);
+
+        verify(s3Presigner, never()).presignPutObject(any(PutObjectPresignRequest.class));
+    }
+
+    @Test
+    @DisplayName("이벤트가 참조하지 않는 사진이면 관리자가 삭제할 수 있다")
+    void deleteImage_event_unreferenced() {
+        // given: 교체되어 더 이상 참조되지 않는 사진
+        given(postRepository.existsByImageUrl(STATIC_EVENT_IMAGE_URL)).willReturn(false);
+
+        // when
+        imageCommandService.deleteImage(STATIC_EVENT_IMAGE_URL, MEMBER_ID);
+
+        // then
+        verify(adminGuard).requireAdmin(MEMBER_ID);
+        ArgumentCaptor<DeleteObjectRequest> captor = ArgumentCaptor.forClass(DeleteObjectRequest.class);
+        verify(s3Client).deleteObject(captor.capture());
+        assertThat(captor.getValue().key()).isEqualTo("images/static/events/uuid.jpg");
+    }
+
+    @Test
+    @DisplayName("이벤트가 참조 중인 사진이면 S3 원본을 삭제하지 않는다")
+    void deleteImage_event_stillReferenced() {
+        // given
+        given(postRepository.existsByImageUrl(STATIC_EVENT_IMAGE_URL)).willReturn(true);
+
+        // when & then
+        assertThatThrownBy(() -> imageCommandService.deleteImage(STATIC_EVENT_IMAGE_URL, MEMBER_ID))
+                .isInstanceOf(CustomException.class)
+                .hasMessageContaining(ImageErrorCode.EVENT_IMAGE_IN_USE.getMessage());
+
+        verify(s3Client, never()).deleteObject(any(DeleteObjectRequest.class));
+    }
+
+    @Test
+    @DisplayName("관리자가 아니면 이벤트 사진을 삭제할 수 없고 참조 조회도 하지 않는다")
+    void deleteImage_event_nonAdmin() {
+        org.mockito.BDDMockito.willThrow(new CustomException(GlobalErrorCode.FORBIDDEN))
+                .given(adminGuard).requireAdmin(MEMBER_ID);
+
+        assertThatThrownBy(() -> imageCommandService.deleteImage(STATIC_EVENT_IMAGE_URL, MEMBER_ID))
+                .isInstanceOf(CustomException.class)
+                .hasMessageContaining(GlobalErrorCode.FORBIDDEN.getMessage());
+
+        verify(postRepository, never()).existsByImageUrl(anyString());
+        verify(s3Client, never()).deleteObject(any(DeleteObjectRequest.class));
+    }
+
+    @Test
+    @DisplayName("이벤트 사진 URL 검증은 우리 버킷의 이벤트 경로만 통과시킨다")
+    void validateEventImageUrl() {
+        imageCommandService.validateEventImageUrl(STATIC_EVENT_IMAGE_URL);
+
+        assertThatThrownBy(() -> imageCommandService.validateEventImageUrl(STATIC_PLACE_IMAGE_URL))
+                .isInstanceOf(CustomException.class);
+
+        assertThatThrownBy(() -> imageCommandService.validateEventImageUrl(
+                "https://test-bucket.s3.ap-northeast-2.amazonaws.com/images/uploads/profile/1/uuid.jpg"))
+                .isInstanceOf(CustomException.class);
+    }
+
+    @Test
+    @DisplayName("쿼리나 프래그먼트가 붙은 이벤트 이미지 URL은 같은 객체를 가리켜도 거부한다")
+    void validateEventImageUrl_rejectsQueryAndFragment() {
+        assertThatThrownBy(() -> imageCommandService.validateEventImageUrl(STATIC_EVENT_IMAGE_URL + "?v=2"))
+                .isInstanceOf(CustomException.class)
+                .hasMessageContaining(ImageErrorCode.INVALID_IMAGE_URL_FORMAT.getMessage());
+
+        assertThatThrownBy(() -> imageCommandService.validateEventImageUrl(STATIC_EVENT_IMAGE_URL + "#preview"))
+                .isInstanceOf(CustomException.class)
+                .hasMessageContaining(ImageErrorCode.INVALID_IMAGE_URL_FORMAT.getMessage());
     }
 
     @Test

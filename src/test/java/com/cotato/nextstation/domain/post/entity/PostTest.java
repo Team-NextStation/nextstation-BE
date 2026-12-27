@@ -1,5 +1,6 @@
 package com.cotato.nextstation.domain.post.entity;
 
+import com.cotato.nextstation.domain.post.enums.ActionType;
 import com.cotato.nextstation.domain.post.enums.PostStatus;
 import com.cotato.nextstation.domain.post.enums.PostTarget;
 import com.cotato.nextstation.domain.post.enums.PostType;
@@ -74,6 +75,70 @@ class PostTest {
         assertThat(notice.getTitle()).isEqualTo("제목");
     }
 
+    @Test
+    @DisplayName("이벤트는 참여 버튼 없이 생성할 수 있다")
+    void event_withoutAction_created() {
+        Post event = event(null, null, null);
+
+        assertThat(event.getType()).isEqualTo(PostType.EVENT);
+        assertThat(event.getImageUrl()).isEqualTo("https://image.test/event.jpg");
+        assertThat(event.getActionType()).isNull();
+    }
+
+    @Test
+    @DisplayName("참여 버튼 없음인데 버튼 문구나 외부 링크가 있으면 생성할 수 없다")
+    void event_actionNull_withLabelOrUrl_throws() {
+        assertThatThrownBy(() -> event(null, "문구", null))
+                .isInstanceOf(CustomException.class)
+                .extracting("errorCode").isEqualTo(PostErrorCode.INVALID_ACTION_FIELDS);
+        assertThatThrownBy(() -> event(null, null, "https://example.com"))
+                .isInstanceOf(CustomException.class)
+                .extracting("errorCode").isEqualTo(PostErrorCode.INVALID_ACTION_FIELDS);
+    }
+
+    @Test
+    @DisplayName("앱 화면 이동 버튼은 버튼 문구 없이 생성할 수 없다")
+    void event_appScreenAction_withoutLabel_throws() {
+        assertThatThrownBy(() -> event(ActionType.COURSE_BROWSE, null, null))
+                .isInstanceOf(CustomException.class)
+                .extracting("errorCode").isEqualTo(PostErrorCode.ACTION_LABEL_REQUIRED);
+    }
+
+    @Test
+    @DisplayName("앱 화면 이동 버튼에 외부 링크가 있으면 생성할 수 없다")
+    void event_appScreenAction_withUrl_throws() {
+        assertThatThrownBy(() -> event(ActionType.JOURNAL_WRITE, "문구", "https://example.com"))
+                .isInstanceOf(CustomException.class)
+                .extracting("errorCode").isEqualTo(PostErrorCode.INVALID_ACTION_FIELDS);
+    }
+
+    @Test
+    @DisplayName("외부 링크 버튼은 버튼 문구와 링크가 모두 있어야 생성할 수 있다")
+    void event_externalLinkAction_requiresLabelAndUrl() {
+        assertThatThrownBy(() -> event(ActionType.EXTERNAL_LINK, null, "https://example.com"))
+                .isInstanceOf(CustomException.class)
+                .extracting("errorCode").isEqualTo(PostErrorCode.ACTION_LABEL_REQUIRED);
+        assertThatThrownBy(() -> event(ActionType.EXTERNAL_LINK, "문구", null))
+                .isInstanceOf(CustomException.class)
+                .extracting("errorCode").isEqualTo(PostErrorCode.ACTION_URL_REQUIRED);
+
+        Post event = event(ActionType.EXTERNAL_LINK, "문구", "https://example.com");
+        assertThat(event.getActionLabel()).isEqualTo("문구");
+        assertThat(event.getActionUrl()).isEqualTo("https://example.com");
+    }
+
+    @Test
+    @DisplayName("이벤트 종료 일시가 시작 일시보다 늦지 않으면 수정할 수 없고 기존 값이 유지된다")
+    void updateEvent_endNotAfterStart_throws() {
+        Post event = event(null, null, null);
+
+        assertThatThrownBy(() -> event.updateEvent("새 제목", "https://image.test/new.jpg", START_AT, START_AT,
+                false, PostTarget.IOS, null, null, null))
+                .isInstanceOf(CustomException.class)
+                .extracting("errorCode").isEqualTo(PostErrorCode.INVALID_POST_PERIOD);
+        assertThat(event.getTitle()).isEqualTo("제목");
+    }
+
     private void assertInvalidPeriod(ThrowingCallable callable) {
         assertThatThrownBy(callable)
                 .isInstanceOf(CustomException.class)
@@ -82,6 +147,11 @@ class PostTest {
 
     private Post notice(LocalDateTime endAt) {
         return Post.notice(1L, "제목", START_AT, endAt, true, PostTarget.ALL);
+    }
+
+    private Post event(ActionType actionType, String actionLabel, String actionUrl) {
+        return Post.event(1L, "제목", "https://image.test/event.jpg", START_AT, END_AT, true, PostTarget.ALL,
+                actionType, actionLabel, actionUrl);
     }
 
     private Post post(LocalDateTime endAt) {

@@ -39,6 +39,13 @@ public enum S3Folder {
      * <p>
      */
     STATIC_PLACE("images/static/places"),
+
+    /**
+     * 이벤트 글 이미지 (관리자 전용)
+     * 최종 키: {@code images/static/events/{uuid}.{ext}}
+     * 글이 저장되기 전에 이미지부터 업로드하므로 postId로 묶지 않는다.
+     */
+    EVENT("images/static/events"),
     ;
 
     private final String path;

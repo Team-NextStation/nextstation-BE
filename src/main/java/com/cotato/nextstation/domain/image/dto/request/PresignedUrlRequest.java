@@ -14,8 +14,9 @@ public record PresignedUrlRequest(
                         - `PROFILE`: 회원 프로필 이미지
                         - `JOURNAL`: 여행일지 이미지, journalId 필수
                         - `STATIC_PLACE`: 장소 사진, kakaoPlaceId 필수. 관리자만 발급 가능
+                        - `EVENT`: 이벤트 글 이미지. 관리자만 발급 가능
                         """,
-                allowableValues = {"PROFILE", "JOURNAL", "STATIC_PLACE"},
+                allowableValues = {"PROFILE", "JOURNAL", "STATIC_PLACE", "EVENT"},
                 example = "PROFILE"
         )
         @NotNull(message = "업로드 대상 폴더는 필수입니다.")
