@@ -58,7 +58,7 @@ class AdminWinnerCommandServiceTest {
         Post event = endedEvent();
         Post winner = winner();
         given(postRepository.findByIdForUpdate(EVENT_ID)).willReturn(Optional.of(event));
-        given(postRepository.existsByEventId(EVENT_ID)).willReturn(false);
+        given(postRepository.findByEventIdForUpdate(EVENT_ID)).willReturn(Optional.empty());
         given(postRepository.save(any(Post.class))).willReturn(winner);
 
         // when
@@ -78,7 +78,7 @@ class AdminWinnerCommandServiceTest {
                 EVENT_START_AT, EVENT_END_AT, true, PostTarget.IOS, null, null, null);
         ReflectionTestUtils.setField(event, "id", EVENT_ID);
         given(postRepository.findByIdForUpdate(EVENT_ID)).willReturn(Optional.of(event));
-        given(postRepository.existsByEventId(EVENT_ID)).willReturn(false);
+        given(postRepository.findByEventIdForUpdate(EVENT_ID)).willReturn(Optional.empty());
         org.mockito.ArgumentCaptor<Post> captor = org.mockito.ArgumentCaptor.forClass(Post.class);
         given(postRepository.save(captor.capture())).willReturn(winner());
 
@@ -98,7 +98,7 @@ class AdminWinnerCommandServiceTest {
                 EVENT_START_AT, futureEndAt, true, PostTarget.ALL, null, null, null);
         ReflectionTestUtils.setField(event, "id", EVENT_ID);
         given(postRepository.findByIdForUpdate(EVENT_ID)).willReturn(Optional.of(event));
-        given(postRepository.existsByEventId(EVENT_ID)).willReturn(false);
+        given(postRepository.findByEventIdForUpdate(EVENT_ID)).willReturn(Optional.empty());
         given(postRepository.save(any(Post.class))).willReturn(winner());
         AdminWinnerRequest request = new AdminWinnerRequest("당첨자 발표", "당첨을 축하드려요!", futureEndAt);
 
@@ -142,7 +142,7 @@ class AdminWinnerCommandServiceTest {
     void createWinner_alreadyExists_throws() {
         // given
         given(postRepository.findByIdForUpdate(EVENT_ID)).willReturn(Optional.of(endedEvent()));
-        given(postRepository.existsByEventId(EVENT_ID)).willReturn(true);
+        given(postRepository.findByEventIdForUpdate(EVENT_ID)).willReturn(Optional.of(winner()));
 
         // when & then
         assertThatThrownBy(() -> adminWinnerCommandService.createWinner(ADMIN_ID, EVENT_ID, request()))
@@ -155,7 +155,7 @@ class AdminWinnerCommandServiceTest {
     void createWinner_startAtBeforeEventEndAt_throws() {
         // given
         given(postRepository.findByIdForUpdate(EVENT_ID)).willReturn(Optional.of(endedEvent()));
-        given(postRepository.existsByEventId(EVENT_ID)).willReturn(false);
+        given(postRepository.findByEventIdForUpdate(EVENT_ID)).willReturn(Optional.empty());
         AdminWinnerRequest request = new AdminWinnerRequest("당첨자 발표", "본문", EVENT_END_AT.minusMinutes(1));
 
         // when & then

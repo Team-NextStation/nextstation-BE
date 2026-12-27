@@ -163,7 +163,7 @@ class AdminEventCommandServiceTest {
         // given
         Post event = event();
         given(postRepository.findByIdForUpdate(POST_ID)).willReturn(Optional.of(event));
-        given(postRepository.existsByEventId(POST_ID)).willReturn(true);
+        given(postRepository.findByEventIdForUpdate(POST_ID)).willReturn(Optional.of(winner()));
 
         // when & then
         assertThatThrownBy(() -> adminEventCommandService.updateEvent(ADMIN_ID, POST_ID, request("수정한 제목")))
@@ -179,7 +179,7 @@ class AdminEventCommandServiceTest {
         // given
         Post event = event();
         given(postRepository.findByIdForUpdate(POST_ID)).willReturn(Optional.of(event));
-        given(postRepository.existsByEventId(POST_ID)).willReturn(true);
+        given(postRepository.findByEventIdForUpdate(POST_ID)).willReturn(Optional.of(winner()));
 
         // when & then
         assertThatThrownBy(() -> adminEventCommandService.deleteEvent(ADMIN_ID, POST_ID))
@@ -249,6 +249,10 @@ class AdminEventCommandServiceTest {
                 ActionType.EXTERNAL_LINK, "문구", "https://example.com");
         ReflectionTestUtils.setField(event, "id", POST_ID);
         return event;
+    }
+
+    private Post winner() {
+        return Post.winner(ADMIN_ID, POST_ID, "당첨자 발표", END_AT, END_AT, PostTarget.ALL);
     }
 
     private AdminEventRequest request(String title) {

@@ -84,8 +84,11 @@ public class AdminWinnerCommandService {
         }
     }
 
+    // REPEATABLE READ에서 일반 조회(existsByEventId)는 이 트랜잭션에서 먼저 실행된 다른 조회(예: requireAdmin)가
+    // 만든 스냅샷을 그대로 읽어, 이벤트 잠금을 기다리는 동안 커밋된 발표 등록을 놓칠 수 있다.
+    // 잠금 조회(findByEventIdForUpdate)는 스냅샷과 무관하게 항상 최신 커밋 값을 읽으므로 이걸 써야 한다.
     private void validateNoExistingWinner(Long eventId) {
-        if (postRepository.existsByEventId(eventId)) {
+        if (postRepository.findByEventIdForUpdate(eventId).isPresent()) {
             throw new CustomException(PostErrorCode.WINNER_ALREADY_EXISTS);
         }
     }

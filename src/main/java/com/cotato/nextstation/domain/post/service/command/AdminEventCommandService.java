@@ -74,8 +74,11 @@ public class AdminEventCommandService {
     }
 
     // 당첨자 발표가 등록되면 발표 내용이 가리키는 원문이 바뀌거나 사라지면 안 되므로 수정·삭제를 막는다.
+    // REPEATABLE READ에서 일반 조회(existsByEventId)는 이 트랜잭션에서 먼저 실행된 다른 조회(예: requireAdmin)가
+    // 만든 스냅샷을 그대로 읽어, 이벤트 잠금을 기다리는 동안 커밋된 발표 등록을 놓칠 수 있다.
+    // 잠금 조회(findByEventIdForUpdate)는 스냅샷과 무관하게 항상 최신 커밋 값을 읽으므로 이걸 써야 한다.
     private void validateNotLockedByWinner(Long postId) {
-        if (postRepository.existsByEventId(postId)) {
+        if (postRepository.findByEventIdForUpdate(postId).isPresent()) {
             log.warn("당첨자 발표가 등록된 이벤트의 수정/삭제 시도: postId={}", postId);
             throw new CustomException(PostErrorCode.EVENT_LOCKED_BY_WINNER);
         }

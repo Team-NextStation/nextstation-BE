@@ -64,17 +64,6 @@ class PostRepositoryTest {
     }
 
     @Test
-    @DisplayName("eventId를 참조하는 당첨자 발표가 있으면 true를 반환한다")
-    void existsByEventId() {
-        Post event = postRepository.save(Post.event(1L, "이벤트", IMAGE_URL, START_AT, END_AT,
-                true, PostTarget.ALL, null, null, null));
-        postRepository.save(Post.winner(1L, event.getId(), "당첨자 발표", END_AT, END_AT, PostTarget.ALL));
-
-        assertThat(postRepository.existsByEventId(event.getId())).isTrue();
-        assertThat(postRepository.existsByEventId(event.getId() + 999)).isFalse();
-    }
-
-    @Test
     @DisplayName("eventId로 당첨자 발표를 조회한다")
     void findByEventIdForUpdate() {
         Post event = postRepository.save(Post.event(1L, "이벤트", IMAGE_URL, START_AT, END_AT,
