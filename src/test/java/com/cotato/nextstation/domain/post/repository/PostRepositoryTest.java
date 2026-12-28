@@ -210,6 +210,23 @@ class PostRepositoryTest {
                         tuple(noWinner.getId(), false));
     }
 
+    @Test
+    @DisplayName("이벤트 ID로 해당 이벤트의 발표만 조회하고, 발표가 없으면 빈 값을 반환한다")
+    void findByEventId() {
+        // given
+        Post event = savePost(PostType.EVENT, "발표 예약", NOW.minusDays(10), NOW.minusDays(5));
+        Post otherEvent = savePost(PostType.EVENT, "다른 이벤트", NOW.minusDays(11), NOW.minusDays(5));
+        Post noWinner = savePost(PostType.EVENT, "발표 없음", NOW.minusDays(12), NOW.minusDays(5));
+        saveWinner(event, LocalDateTime.now().plusYears(1));
+        saveWinner(otherEvent, NOW);
+
+        // when & then
+        assertThat(postRepository.findByEventId(event.getId()))
+                .get().extracting(Post::getEventId, Post::getType)
+                .containsExactly(event.getId(), PostType.WINNER);
+        assertThat(postRepository.findByEventId(noWinner.getId())).isEmpty();
+    }
+
     private List<AdminPostView> findAll(PostType type, String status, String keyword) {
         return postRepository.findAdminPosts(type, status, keyword, NOW, null, null, PAGE);
     }
