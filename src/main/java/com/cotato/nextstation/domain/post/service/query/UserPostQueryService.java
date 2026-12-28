@@ -13,9 +13,11 @@ import com.cotato.nextstation.domain.post.enums.PostPlatform;
 import com.cotato.nextstation.domain.post.enums.PostTarget;
 import com.cotato.nextstation.domain.post.enums.PostType;
 import com.cotato.nextstation.domain.post.exception.PostErrorCode;
+import com.cotato.nextstation.domain.post.repository.EventHideRepository;
 import com.cotato.nextstation.domain.post.repository.PostReadRepository;
 import com.cotato.nextstation.domain.post.repository.UserPostListView;
 import com.cotato.nextstation.domain.post.repository.UserPostQueryRepository;
+import com.cotato.nextstation.domain.post.repository.UserPostQueryRepository.UnreadPostView;
 import com.cotato.nextstation.global.exception.CustomException;
 import com.cotato.nextstation.global.exception.error.GlobalErrorCode;
 import com.cotato.nextstation.global.util.CursorData;
@@ -38,16 +40,22 @@ public class UserPostQueryService {
     private static final int DEFAULT_SIZE = 10;
     private static final int MAX_SIZE = 50;
 
+    // 이벤트는 오늘 하루 숨김 처리됐을 수 있어 그만큼 걸러질 걸 감안해 여유 있게 가져온다.
+    private static final int UNREAD_CANDIDATE_LIMIT = 5;
+
     private final MemberRepository memberRepository;
     private final UserPostQueryRepository userPostQueryRepository;
     private final PostReadRepository postReadRepository;
+    private final EventHideRepository eventHideRepository;
     private final UserPostConverter userPostConverter;
 
     public UserPostUnreadResponse getUnread(Long memberId, PostPlatform platform) {
         Member member = findMember(memberId);
         LocalDateTime now = LocalDateTime.now();
-        boolean hasUnread = !userPostQueryRepository.findUnreadPostIds(member.getId(), member.getCreatedAt(),
-                now, targets(platform), PageRequest.of(0, 1)).isEmpty();
+        List<UnreadPostView> candidates = userPostQueryRepository.findUnreadPosts(member.getId(),
+                member.getCreatedAt(), now, targets(platform), PageRequest.of(0, UNREAD_CANDIDATE_LIMIT));
+        boolean hasUnread = candidates.stream().anyMatch(post -> post.getType() != PostType.EVENT
+                || !eventHideRepository.isHiddenToday(memberId, post.getPostId()));
         return new UserPostUnreadResponse(hasUnread);
     }
 

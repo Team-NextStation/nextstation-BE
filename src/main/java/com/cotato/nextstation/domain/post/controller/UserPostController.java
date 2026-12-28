@@ -58,7 +58,8 @@ public class UserPostController {
     @Operation(summary = "홈 미확인 소식 존재 여부 조회",
             description = "accessToken은 선택이며 비로그인 요청은 hasUnread: false를 반환한다. "
                     + "로그인 회원은 현재 플랫폼에서 조회 가능한 미확인 소식이 하나 이상 있으면 true를 반환한다. "
-                    + "가입 이전 소식(진행 중인 이벤트 제외) 및 게시 종료된 공지는 읽음으로 간주하고 조회만으로 읽음 상태는 변경하지 않는다.")
+                    + "가입 이전 소식(진행 중인 이벤트 제외) 및 게시 종료된 공지는 읽음으로 간주하고, 오늘 하루 숨김 처리된 "
+                    + "이벤트는 미확인 집계에서 제외한다. 조회만으로 읽음 상태는 변경하지 않는다.")
     @SecurityRequirement(name = "accessTokenAuth")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "조회 성공"),
