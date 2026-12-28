@@ -6,6 +6,7 @@ import com.cotato.nextstation.domain.member.repository.MemberRepository;
 import com.cotato.nextstation.domain.post.converter.UserPostConverter;
 import com.cotato.nextstation.domain.post.dto.response.UserPostDetailResponse;
 import com.cotato.nextstation.domain.post.dto.response.UserPostListResponse;
+import com.cotato.nextstation.domain.post.dto.response.UserPostUnreadResponse;
 import com.cotato.nextstation.domain.post.entity.Post;
 import com.cotato.nextstation.domain.post.entity.PostSection;
 import com.cotato.nextstation.domain.post.enums.PostPlatform;
@@ -41,6 +42,14 @@ public class UserPostQueryService {
     private final UserPostQueryRepository userPostQueryRepository;
     private final PostReadRepository postReadRepository;
     private final UserPostConverter userPostConverter;
+
+    public UserPostUnreadResponse getUnread(Long memberId, PostPlatform platform) {
+        Member member = findMember(memberId);
+        LocalDateTime now = LocalDateTime.now();
+        boolean hasUnread = !userPostQueryRepository.findUnreadPostIds(member.getId(), member.getCreatedAt(),
+                now, targets(platform), PageRequest.of(0, 1)).isEmpty();
+        return new UserPostUnreadResponse(hasUnread);
+    }
 
     public UserPostListResponse getPosts(Long memberId, PostPlatform platform, String cursor, Integer size) {
         Member member = findMember(memberId);

@@ -98,4 +98,10 @@ public interface PostRepository extends JpaRepository<Post, Long> {
         Boolean getWinnerAnnounced();
     }
     boolean existsByImageUrl(String imageUrl);
+
+    // 당첨자 발표는 eventId로만 조회되므로(자신의 postId를 클라이언트가 모름) 수정·삭제 전에 이 쿼리로 잠근다.
+    // 존재 여부 확인에도 이 잠금 조회를 쓴다 — 일반 조회는 REPEATABLE READ 스냅샷에 갇혀 최신 커밋을 놓칠 수 있다.
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT p FROM Post p WHERE p.eventId = :eventId")
+    Optional<Post> findByEventIdForUpdate(@Param("eventId") Long eventId);
 }
