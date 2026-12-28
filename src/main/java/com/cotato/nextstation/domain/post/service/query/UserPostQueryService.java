@@ -40,9 +40,6 @@ public class UserPostQueryService {
     private static final int DEFAULT_SIZE = 10;
     private static final int MAX_SIZE = 50;
 
-    // 이벤트는 오늘 하루 숨김 처리됐을 수 있어 그만큼 걸러질 걸 감안해 여유 있게 가져온다.
-    private static final int UNREAD_CANDIDATE_LIMIT = 5;
-
     private final MemberRepository memberRepository;
     private final UserPostQueryRepository userPostQueryRepository;
     private final PostReadRepository postReadRepository;
@@ -53,7 +50,7 @@ public class UserPostQueryService {
         Member member = findMember(memberId);
         LocalDateTime now = LocalDateTime.now();
         List<UnreadPostView> candidates = userPostQueryRepository.findUnreadPosts(member.getId(),
-                member.getCreatedAt(), now, targets(platform), PageRequest.of(0, UNREAD_CANDIDATE_LIMIT));
+                member.getCreatedAt(), now, targets(platform));
         boolean hasUnread = candidates.stream().anyMatch(post -> post.getType() != PostType.EVENT
                 || !eventHideRepository.isHiddenToday(memberId, post.getPostId()));
         return new UserPostUnreadResponse(hasUnread);

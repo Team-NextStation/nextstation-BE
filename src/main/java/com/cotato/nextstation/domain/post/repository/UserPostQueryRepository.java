@@ -53,6 +53,8 @@ public interface UserPostQueryRepository extends Repository<Post, Long> {
 
     // PostReadPolicy.isRead의 반대 조건을 DB에서 평가하고, 조회에 필요한 ID만 가져온다.
     // 이벤트는 "오늘 하루 숨김" 여부를 Redis에서 추가로 걸러야 하므로 type도 함께 반환한다.
+    // 공지·이벤트는 관리자가 직접 등록하는 콘텐츠라 한 회원 기준 미확인 건수가 많이 쌓이지 않으므로,
+    // 사각지대 없는 정확한 존재 여부 판단을 위해 페이지네이션 없이 전부 가져온다.
     @Query("SELECT p.id AS postId, p.type AS type " + VISIBLE + """
               AND (p.startAt >= :joinedAt
                    OR (p.type = com.cotato.nextstation.domain.post.enums.PostType.EVENT
@@ -62,13 +64,11 @@ public interface UserPostQueryRepository extends Repository<Post, Long> {
               AND NOT EXISTS (
                   SELECT r.id FROM PostRead r WHERE r.member.id = :memberId AND r.post.id = p.id
               )
-            ORDER BY p.startAt DESC, p.id DESC
             """)
     List<UnreadPostView> findUnreadPosts(@Param("memberId") Long memberId,
                                          @Param("joinedAt") LocalDateTime joinedAt,
                                          @Param("now") LocalDateTime now,
-                                         @Param("targets") Collection<PostTarget> targets,
-                                         Pageable pageable);
+                                         @Param("targets") Collection<PostTarget> targets);
 
     interface UnreadPostView {
         Long getPostId();
