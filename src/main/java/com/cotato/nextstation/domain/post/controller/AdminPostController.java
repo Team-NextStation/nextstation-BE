@@ -70,6 +70,8 @@ public class AdminPostController {
                     - 공지와 이벤트가 함께 사용하며 `type`으로 구분한다. 수정 화면의 기존 값도 이 응답으로 채운다.
                     - 게시 예정, 게시 중, 게시 종료 상태 모두 조회할 수 있다.
                     - 공지면 `imageUrl`, `actionType`, `actionLabel`, `actionUrl`은 null이다.
+                    - 당첨자 발표가 등록된 이벤트면 `winner`에 발표 내용을 담는다. 발표 일시 전인 예약 발표도 포함한다.
+                    - 공지이거나 등록된 발표가 없으면 `winner`는 null이다.
                     - 당첨자 발표 글의 ID로 조회하면 404를 반환한다.
                     """
     )
