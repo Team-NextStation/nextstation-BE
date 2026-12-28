@@ -19,6 +19,6 @@ public record UserPostListResponse(
             LocalDateTime startAt,
             @Schema(description = "당첨자 발표인 경우 원래 이벤트 ID") Long eventId,
             @Schema(description = "당첨자 발표인 경우 원래 이벤트 제목") String eventTitle,
-            @Schema(description = "읽음 여부 (가입 이전 소식 및 게시 종료된 공지는 읽음으로 간주)") boolean isRead
+            @Schema(description = "읽음 여부 (가입 이전 소식 중 진행 중인 이벤트를 제외한 소식 및 게시 종료된 공지는 읽음으로 간주)") boolean isRead
     ) {}
 }

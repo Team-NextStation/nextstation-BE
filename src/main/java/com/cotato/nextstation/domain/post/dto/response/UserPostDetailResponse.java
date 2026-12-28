@@ -22,7 +22,7 @@ public record UserPostDetailResponse(
         String actionLabel,
         String actionUrl,
         boolean canParticipate,
-        @Schema(description = "읽음 여부 (가입 이전 소식 및 게시 종료된 공지는 읽음으로 간주)") boolean isRead,
+        @Schema(description = "읽음 여부 (가입 이전 소식 중 진행 중인 이벤트를 제외한 소식 및 게시 종료된 공지는 읽음으로 간주)") boolean isRead,
         @Schema(description = "공개된 당첨자 발표, 없거나 게시 예정이면 null") Winner winner
 ) {
     public record Section(String subtitle, String content, int displayOrder) {}
