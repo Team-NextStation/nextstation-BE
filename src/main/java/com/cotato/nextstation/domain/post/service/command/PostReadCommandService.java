@@ -7,6 +7,7 @@ import com.cotato.nextstation.domain.post.entity.Post;
 import com.cotato.nextstation.domain.post.entity.PostRead;
 import com.cotato.nextstation.domain.post.enums.PostPlatform;
 import com.cotato.nextstation.domain.post.enums.PostStatus;
+import com.cotato.nextstation.domain.post.enums.PostType;
 import com.cotato.nextstation.domain.post.exception.PostErrorCode;
 import com.cotato.nextstation.domain.post.repository.PostReadRepository;
 import com.cotato.nextstation.domain.post.repository.PostRepository;
@@ -37,6 +38,17 @@ public class PostReadCommandService {
         LocalDateTime now = LocalDateTime.now();
         if (post.getStatus(now) == PostStatus.SCHEDULED || !platform.matches(post.getTarget())) {
             throw new CustomException(PostErrorCode.POST_NOT_FOUND);
+        }
+
+        // 발표 자체가 ALL이어도 원래 이벤트의 플랫폼을 확인한다. 부모에 쓰기 잠금을 추가하지 않는다.
+        if (post.getType() == PostType.WINNER) {
+            if (post.getEventId() == null) {
+                throw new CustomException(PostErrorCode.POST_NOT_FOUND);
+            }
+            postRepository.findById(post.getEventId())
+                    .filter(event -> event.getType() == PostType.EVENT
+                            && event.getStatus(now) != PostStatus.SCHEDULED && platform.matches(event.getTarget()))
+                    .orElseThrow(() -> new CustomException(PostErrorCode.POST_NOT_FOUND));
         }
 
         if (!postReadRepository.existsByMember_IdAndPost_Id(memberId, postId)) {
