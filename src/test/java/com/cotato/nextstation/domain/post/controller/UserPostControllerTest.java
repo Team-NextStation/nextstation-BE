@@ -2,6 +2,8 @@ package com.cotato.nextstation.domain.post.controller;
 
 import com.cotato.nextstation.domain.post.dto.response.UserPostDetailResponse;
 import com.cotato.nextstation.domain.post.dto.response.UserPostListResponse;
+import com.cotato.nextstation.domain.post.dto.response.UserPostUnreadResponse;
+import com.cotato.nextstation.domain.member.exception.MemberErrorCode;
 import com.cotato.nextstation.domain.post.enums.PostPlatform;
 import com.cotato.nextstation.domain.post.enums.PostStatus;
 import com.cotato.nextstation.domain.post.enums.PostType;
@@ -36,6 +38,50 @@ class UserPostControllerTest {
     @Autowired private MockMvc mockMvc;
     @MockitoBean private UserPostQueryService service;
     @MockitoBean private JwtProvider jwtProvider;
+
+    @Test
+    void returnsUnreadIndicatorForAuthenticatedMemberAndPlatform() throws Exception {
+        authenticate();
+        given(service.getUnread(1L, PostPlatform.IOS)).willReturn(new UserPostUnreadResponse(true));
+        given(service.getUnread(1L, PostPlatform.ANDROID)).willReturn(new UserPostUnreadResponse(false));
+        mockMvc.perform(get("/api/v1/posts/unread").param("platform", "IOS")
+                        .header("Authorization", "Bearer token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.hasUnread").value(true));
+        mockMvc.perform(get("/api/v1/posts/unread").param("platform", "ANDROID")
+                        .header("Authorization", "Bearer token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.hasUnread").value(false));
+    }
+
+    @Test
+    void unreadRejectsUnauthenticatedRequests() throws Exception {
+        mockMvc.perform(get("/api/v1/posts/unread").param("platform", "IOS"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void unreadRejectsMissingOrInvalidPlatform() throws Exception {
+        authenticate();
+        mockMvc.perform(get("/api/v1/posts/unread").header("Authorization", "Bearer token"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/v1/posts/unread").param("platform", "ALL")
+                        .header("Authorization", "Bearer token"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void unreadReturnsNotFoundForMissingMember() throws Exception {
+        authenticate();
+        given(service.getUnread(1L, PostPlatform.WEB))
+                .willThrow(new CustomException(MemberErrorCode.MEMBER_NOT_FOUND));
+        mockMvc.perform(get("/api/v1/posts/unread").param("platform", "WEB")
+                        .header("Authorization", "Bearer token"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(MemberErrorCode.MEMBER_NOT_FOUND.getCode()));
+    }
 
     @Test
     void returnsListAndReadFlag() throws Exception {

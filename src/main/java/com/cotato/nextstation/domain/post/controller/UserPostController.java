@@ -2,6 +2,7 @@ package com.cotato.nextstation.domain.post.controller;
 
 import com.cotato.nextstation.domain.post.dto.response.UserPostDetailResponse;
 import com.cotato.nextstation.domain.post.dto.response.UserPostListResponse;
+import com.cotato.nextstation.domain.post.dto.response.UserPostUnreadResponse;
 import com.cotato.nextstation.domain.post.enums.PostPlatform;
 import com.cotato.nextstation.domain.post.service.query.UserPostQueryService;
 import com.cotato.nextstation.global.common.response.CommonResponse;
@@ -30,6 +31,23 @@ import org.springframework.web.bind.annotation.RestController;
 public class UserPostController {
 
     private final UserPostQueryService userPostQueryService;
+
+    @Operation(summary = "홈 미확인 소식 존재 여부 조회",
+            description = "현재 플랫폼에서 조회 가능한 미확인 소식이 하나 이상 있으면 true를 반환한다. "
+                    + "가입 이전 소식 및 게시 종료된 공지는 읽음으로 간주하고 조회만으로 읽음 상태는 변경하지 않는다.")
+    @SecurityRequirement(name = "accessTokenAuth")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "조회 성공"),
+            @ApiResponse(responseCode = "400", description = "잘못된 플랫폼"),
+            @ApiResponse(responseCode = "401", description = "인증 실패"),
+            @ApiResponse(responseCode = "404", description = "존재하지 않는 회원")
+    })
+    @GetMapping("/unread")
+    public CommonResponse<UserPostUnreadResponse> getUnread(
+            @Parameter(hidden = true) @AuthenticationPrincipal JwtPrincipal principal,
+            @Parameter(description = "현재 요청 플랫폼 (IOS, ANDROID, WEB)") @RequestParam PostPlatform platform) {
+        return CommonResponse.success(userPostQueryService.getUnread(principal.memberId(), platform));
+    }
 
     @Operation(summary = "사용자 소식 통합 목록 조회", description = "공지·이벤트·당첨자 발표를 게시 시작 일시 최신순으로 조회한다. 종료된 소식도 포함하며 플랫폼에 맞는 소식만 반환한다. 조회만으로 읽음 상태는 변경되지 않는다.")
     @SecurityRequirement(name = "accessTokenAuth")

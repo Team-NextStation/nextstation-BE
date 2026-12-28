@@ -50,6 +50,21 @@ public interface UserPostQueryRepository extends Repository<Post, Long> {
                                      @Param("now") LocalDateTime now,
                                      @Param("targets") Collection<PostTarget> targets);
 
+    // PostReadPolicy.isRead의 반대 조건을 DB에서 평가하고, 조회에 필요한 ID만 최대 한 건 가져온다.
+    @Query("SELECT p.id " + VISIBLE + """
+              AND p.startAt >= :joinedAt
+              AND (p.type <> com.cotato.nextstation.domain.post.enums.PostType.NOTICE
+                   OR p.endAt IS NULL OR p.endAt > :now)
+              AND NOT EXISTS (
+                  SELECT r.id FROM PostRead r WHERE r.member.id = :memberId AND r.post.id = p.id
+              )
+            """)
+    List<Long> findUnreadPostIds(@Param("memberId") Long memberId,
+                                 @Param("joinedAt") LocalDateTime joinedAt,
+                                 @Param("now") LocalDateTime now,
+                                 @Param("targets") Collection<PostTarget> targets,
+                                 Pageable pageable);
+
     @Query("SELECT s FROM PostSection s WHERE s.post.id IN :postIds ORDER BY s.post.id, s.displayOrder")
     List<PostSection> findSections(@Param("postIds") Collection<Long> postIds);
 }
