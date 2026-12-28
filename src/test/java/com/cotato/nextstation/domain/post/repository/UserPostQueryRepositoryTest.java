@@ -153,7 +153,16 @@ class UserPostQueryRepositoryTest {
     private Member member(LocalDateTime joinedAt) {
         Member member = Member.builder().email(UUID.randomUUID() + "@example.com").password("password").build();
         audit(member, joinedAt);
-        return members.saveAndFlush(member);
+        Member saved = members.saveAndFlush(member);
+        // JPA auditing may replace the fixture's timestamps on persist. Set the historical
+        // signup date in the test database and reload it before exercising read policy.
+        entityManager.createNativeQuery("UPDATE member SET created_at = :joinedAt, updated_at = :joinedAt WHERE id = :id")
+                .setParameter("joinedAt", joinedAt)
+                .setParameter("id", saved.getId())
+                .executeUpdate();
+        entityManager.refresh(saved);
+        assertThat(saved.getCreatedAt()).isEqualTo(joinedAt);
+        return saved;
     }
 
     private Post notice(String title, LocalDateTime start, LocalDateTime end, PostTarget target) {
