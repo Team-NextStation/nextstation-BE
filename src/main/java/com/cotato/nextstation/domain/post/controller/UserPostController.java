@@ -1,8 +1,10 @@
 package com.cotato.nextstation.domain.post.controller;
 
+import com.cotato.nextstation.domain.post.dto.response.PostPopupResponse;
 import com.cotato.nextstation.domain.post.dto.response.UserPostDetailResponse;
 import com.cotato.nextstation.domain.post.dto.response.UserPostListResponse;
 import com.cotato.nextstation.domain.post.enums.PostPlatform;
+import com.cotato.nextstation.domain.post.service.query.PostPopupQueryService;
 import com.cotato.nextstation.domain.post.service.query.UserPostQueryService;
 import com.cotato.nextstation.global.common.response.CommonResponse;
 import com.cotato.nextstation.global.security.AuthenticationPrincipal;
@@ -22,6 +24,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
 @Tag(name = "Post")
 @RestController
 @RequiredArgsConstructor
@@ -30,6 +34,25 @@ import org.springframework.web.bind.annotation.RestController;
 public class UserPostController {
 
     private final UserPostQueryService userPostQueryService;
+    private final PostPopupQueryService postPopupQueryService;
+
+    @Operation(summary = "홈 진입 팝업 조회",
+            description = "앱 진입 시 띄울 공지·이벤트 팝업 후보를 반환한다. 공지와 이벤트 각각 가장 최근에 게시한 1건만 후보로 삼으며, "
+                    + "공지는 이미 읽었으면, 이벤트는 오늘 하루 숨김 처리했으면 후보에서 제외한다. 최대 2건(공지 0~1, 이벤트 0~1)을 "
+                    + "공지 먼저·이벤트 다음 순서로 반환한다. 당첨자 발표는 팝업 대상이 아니다. 비로그인 사용자는 읽음·숨김 여부를 "
+                    + "판별할 수 없으므로 필터링 없이 최신 후보를 그대로 반환한다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "조회 성공 (후보가 없으면 빈 목록)"),
+            @ApiResponse(responseCode = "400", description = "잘못된 플랫폼"),
+            @ApiResponse(responseCode = "404", description = "로그인 상태에서 토큰의 회원이 존재하지 않을 때")
+    })
+    @GetMapping("/popups")
+    public CommonResponse<List<PostPopupResponse>> getPopups(
+            @Parameter(hidden = true) @AuthenticationPrincipal(required = false) JwtPrincipal principal,
+            @Parameter(description = "현재 요청 플랫폼 (IOS, ANDROID, WEB)") @RequestParam PostPlatform platform) {
+        Long memberId = (principal != null) ? principal.memberId() : null;
+        return CommonResponse.success(postPopupQueryService.getPopups(memberId, platform));
+    }
 
     @Operation(summary = "사용자 소식 통합 목록 조회", description = "공지·이벤트·당첨자 발표를 게시 시작 일시 최신순으로 조회한다. 종료된 소식도 포함하며 플랫폼에 맞는 소식만 반환한다. 조회만으로 읽음 상태는 변경되지 않는다.")
     @SecurityRequirement(name = "accessTokenAuth")
