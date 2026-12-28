@@ -1,0 +1,66 @@
+package com.cotato.nextstation.domain.post.controller;
+
+import com.cotato.nextstation.domain.post.dto.response.UserPostDetailResponse;
+import com.cotato.nextstation.domain.post.dto.response.UserPostListResponse;
+import com.cotato.nextstation.domain.post.enums.PostPlatform;
+import com.cotato.nextstation.domain.post.service.query.UserPostQueryService;
+import com.cotato.nextstation.global.common.response.CommonResponse;
+import com.cotato.nextstation.global.security.AuthenticationPrincipal;
+import com.cotato.nextstation.global.security.JwtPrincipal;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.constraints.Positive;
+import lombok.RequiredArgsConstructor;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@Tag(name = "Post")
+@RestController
+@RequiredArgsConstructor
+@Validated
+@RequestMapping("/api/v1/posts")
+public class UserPostController {
+
+    private final UserPostQueryService userPostQueryService;
+
+    @Operation(summary = "사용자 소식 통합 목록 조회", description = "공지·이벤트·당첨자 발표를 게시 시작 일시 최신순으로 조회한다. 종료된 소식도 포함하며 플랫폼에 맞는 소식만 반환한다. 조회만으로 읽음 상태는 변경되지 않는다.")
+    @SecurityRequirement(name = "accessTokenAuth")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "조회 성공"),
+            @ApiResponse(responseCode = "400", description = "잘못된 플랫폼, 커서 또는 페이지 크기"),
+            @ApiResponse(responseCode = "401", description = "인증 실패"),
+            @ApiResponse(responseCode = "404", description = "존재하지 않는 회원")
+    })
+    @GetMapping
+    public CommonResponse<UserPostListResponse> getPosts(
+            @Parameter(hidden = true) @AuthenticationPrincipal JwtPrincipal principal,
+            @Parameter(description = "현재 요청 플랫폼 (IOS, ANDROID, WEB)") @RequestParam PostPlatform platform,
+            @Parameter(description = "이전 응답의 nextCursor") @RequestParam(required = false) String cursor,
+            @Parameter(description = "페이지 크기 (기본 10, 최대 50)") @RequestParam(required = false) Integer size) {
+        return CommonResponse.success(userPostQueryService.getPosts(principal.memberId(), platform, cursor, size));
+    }
+
+    @Operation(summary = "사용자 소식 상세 조회", description = "공지 또는 이벤트 상세를 조회한다. 당첨자 발표 ID로 조회하면 원래 이벤트 상세와 공개된 발표를 반환한다. 상세 또는 발표의 실제 노출 시 기존 읽음 처리 API를 해당 postId로 호출한다.")
+    @SecurityRequirement(name = "accessTokenAuth")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "조회 성공"),
+            @ApiResponse(responseCode = "400", description = "잘못된 게시글 ID 또는 플랫폼"),
+            @ApiResponse(responseCode = "401", description = "인증 실패"),
+            @ApiResponse(responseCode = "404", description = "존재하지 않거나 접근할 수 없는 소식 또는 회원")
+    })
+    @GetMapping("/{postId}")
+    public CommonResponse<UserPostDetailResponse> getPost(
+            @Parameter(hidden = true) @AuthenticationPrincipal JwtPrincipal principal,
+            @Parameter(description = "게시글 ID") @PathVariable @Positive Long postId,
+            @Parameter(description = "현재 요청 플랫폼 (IOS, ANDROID, WEB)") @RequestParam PostPlatform platform) {
+        return CommonResponse.success(userPostQueryService.getPost(principal.memberId(), postId, platform));
+    }
+}
