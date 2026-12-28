@@ -65,7 +65,7 @@ public class AdminEventController {
                     이벤트를 수정한다. 관리자(ADMIN, ACTIVE)만 호출할 수 있다.
                     - 부분 수정이 아니라 전체 교체다. 바꾸지 않은 값도 모두 보낸다.
                     - `sections`는 보낸 목록으로 통째로 교체된다. 공지와 달리 `endAt`은 필수다.
-                    - 게시 예정, 게시 중, 게시 종료 상태 모두 수정할 수 있다.
+                    - 게시 예정, 게시 중, 게시 종료 상태 모두 수정할 수 있다. 단 당첨자 발표가 등록된 이벤트는 수정할 수 없다.
                     """
     )
     @SecurityRequirement(name = "accessTokenAuth")
@@ -75,6 +75,7 @@ public class AdminEventController {
             @ApiResponse(responseCode = "401", description = "accessToken 누락, 위변조 또는 만료 (`GlobalErrorCode.UNAUTHORIZED`, `GlobalErrorCode.INVALID_TOKEN`, `GlobalErrorCode.EXPIRED_TOKEN`)"),
             @ApiResponse(responseCode = "403", description = "관리자가 아님 (`GlobalErrorCode.FORBIDDEN`)"),
             @ApiResponse(responseCode = "404", description = "존재하지 않거나 이벤트가 아닌 글 (`PostErrorCode.POST_NOT_FOUND`)"),
+            @ApiResponse(responseCode = "409", description = "당첨자 발표가 등록된 이벤트 (`PostErrorCode.EVENT_LOCKED_BY_WINNER`)"),
     })
     @PutMapping("/{postId}")
     public CommonResponse<Void> updateEvent(
@@ -90,7 +91,7 @@ public class AdminEventController {
             description = """
                     이벤트와 항목을 삭제한다. 관리자(ADMIN, ACTIVE)만 호출할 수 있다.
                     - 완전히 삭제되어 복구할 수 없다.
-                    - 게시 예정, 게시 중, 게시 종료 상태 모두 삭제할 수 있다.
+                    - 게시 예정, 게시 중, 게시 종료 상태 모두 삭제할 수 있다. 단 당첨자 발표가 등록된 이벤트는 삭제할 수 없다.
                     """
     )
     @SecurityRequirement(name = "accessTokenAuth")
@@ -99,6 +100,7 @@ public class AdminEventController {
             @ApiResponse(responseCode = "401", description = "accessToken 누락, 위변조 또는 만료 (`GlobalErrorCode.UNAUTHORIZED`, `GlobalErrorCode.INVALID_TOKEN`, `GlobalErrorCode.EXPIRED_TOKEN`)"),
             @ApiResponse(responseCode = "403", description = "관리자가 아님 (`GlobalErrorCode.FORBIDDEN`)"),
             @ApiResponse(responseCode = "404", description = "존재하지 않거나 이벤트가 아닌 글 (`PostErrorCode.POST_NOT_FOUND`)"),
+            @ApiResponse(responseCode = "409", description = "당첨자 발표가 등록된 이벤트 (`PostErrorCode.EVENT_LOCKED_BY_WINNER`)"),
     })
     @DeleteMapping("/{postId}")
     public CommonResponse<Void> deleteEvent(

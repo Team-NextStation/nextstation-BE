@@ -251,6 +251,21 @@ class AdminEventControllerTest {
     }
 
     @Test
+    @DisplayName("당첨자 발표가 등록된 이벤트를 수정하면 409를 반환한다")
+    void updateEvent_lockedByWinner_conflict() throws Exception {
+        AdminEventRequest request = request("새해 추첨 이벤트");
+        willThrow(new CustomException(PostErrorCode.EVENT_LOCKED_BY_WINNER))
+                .given(adminEventCommandService).updateEvent(1L, 10L, request);
+
+        mockMvc.perform(put("/api/v1/admin/events/10")
+                        .header("Authorization", "Bearer " + TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(PostErrorCode.EVENT_LOCKED_BY_WINNER.getCode()));
+    }
+
+    @Test
     @DisplayName("이벤트를 삭제하면 200을 반환한다")
     void deleteEvent_success() throws Exception {
         mockMvc.perform(delete("/api/v1/admin/events/10")
@@ -270,6 +285,18 @@ class AdminEventControllerTest {
                         .header("Authorization", "Bearer " + TOKEN))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(GlobalErrorCode.FORBIDDEN.getCode()));
+    }
+
+    @Test
+    @DisplayName("당첨자 발표가 등록된 이벤트를 삭제하면 409를 반환한다")
+    void deleteEvent_lockedByWinner_conflict() throws Exception {
+        willThrow(new CustomException(PostErrorCode.EVENT_LOCKED_BY_WINNER))
+                .given(adminEventCommandService).deleteEvent(1L, 10L);
+
+        mockMvc.perform(delete("/api/v1/admin/events/10")
+                        .header("Authorization", "Bearer " + TOKEN))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(PostErrorCode.EVENT_LOCKED_BY_WINNER.getCode()));
     }
 
     @Test
