@@ -20,8 +20,10 @@ public interface PostRepository extends JpaRepository<Post, Long> {
     /**
      * 홈 진입 팝업 후보. 게시 중(PUBLISHED)이고 isPopup=true인 글을 최신 게시 순으로 가져온다.
      * <p>
-     * 읽음(공지)·오늘 숨김(이벤트) 여부는 회원별로 달라 쿼리에서 거르지 않고, 호출부가 상위 몇 건만 받아
-     * 그중 조건에 안 걸리는 첫 번째를 고른다 (한 번에 1개만 필요하므로 전체를 다 거를 필요가 없다).
+     * 읽음(공지)·오늘 숨김(이벤트) 여부는 회원별로 달라 쿼리에서 거르지 않고 호출부가 가져온 뒤 확인한다.
+     * 공지는 최신 1건만 받아 그 1건이 읽음이면 더 오래된 글로 대체하지 않고, 이벤트는 서로 다른 캠페인이
+     * 동시에 진행될 수 있어 최신 2건을 받아 숨기지 않은 것을 전부 보여준다 (자세한 이유는
+     * {@link com.cotato.nextstation.domain.post.service.query.PostPopupQueryService} 참고).
      */
     @Query("SELECT p FROM Post p " +
             "WHERE p.type = :type AND p.isPopup = true " +

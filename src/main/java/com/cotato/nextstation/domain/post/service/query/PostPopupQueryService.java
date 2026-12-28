@@ -23,14 +23,18 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 
 /**
  * 홈 진입 시 띄울 공지·이벤트 팝업 후보를 고른다.
  * <p>
- * 기능명세서 기준: 공지·이벤트 각각 가장 최근에 게시한 1건만 후보로 삼고(동시 게시가 여러 건이면
- * 나머지는 다음 실행에서 재판단), 공지는 읽었으면, 이벤트는 오늘 숨겼으면 후보에서 제외한다.
- * 한 번에 최대 2건(공지 0~1 + 이벤트 0~1)을 반환한다.
+ * 공지는 가장 최근에 게시한 1건만 후보로 삼는다. 이미 읽었으면 그 1건을 더 오래된 공지로
+ * 대체하지 않고 이번 응답에서 제외한다 (동시 게시가 여러 건이면 나머지는 다음 실행에서 재판단).
+ * <p>
+ * 이벤트는 서로 다른 캠페인이 동시에 진행 중일 수 있어 공지와 달리 최신 2건까지 후보로 삼고,
+ * 그중 오늘 하루 숨기지 않은 것을 전부(최대 2건) 반환한다 — 최신 이벤트를 숨겼다고 해서 그보다
+ * 오래됐지만 여전히 진행 중인 다른 이벤트까지 함께 가려지지 않도록 하기 위함이다.
+ * <p>
+ * 한 번에 최대 3건(공지 0~1 + 이벤트 0~2)을 공지 먼저, 이벤트는 최신순으로 반환한다.
  * <p>
  * 비로그인(memberId == null)이면 읽음·오늘숨김 여부를 판별할 방법이 없으므로 필터링 없이
  * 최신 후보를 그대로 노출한다.
@@ -40,8 +44,7 @@ import java.util.Set;
 @Transactional(readOnly = true)
 public class PostPopupQueryService {
 
-    // 최신 글이 읽음/오늘숨김이어도 그다음 후보를 바로 볼 수 있도록 여유를 두고 가져온다.
-    private static final int CANDIDATE_LIMIT = 5;
+    private static final int EVENT_CANDIDATE_LIMIT = 2;
 
     private final MemberRepository memberRepository;
     private final PostRepository postRepository;
@@ -59,37 +62,33 @@ public class PostPopupQueryService {
 
         List<PostPopupResponse> popups = new ArrayList<>();
         pickNotice(memberId, now, targets).ifPresent(popups::add);
-        pickEvent(memberId, now, targets).ifPresent(popups::add);
+        popups.addAll(pickEvents(memberId, now, targets));
         return popups;
     }
 
     private Optional<PostPopupResponse> pickNotice(Long memberId, LocalDateTime now, List<PostTarget> targets) {
-        List<Post> candidates = postRepository.findPopupCandidates(
-                PostType.NOTICE, now, targets, PageRequest.of(0, CANDIDATE_LIMIT));
+        List<Post> candidates = postRepository.findPopupCandidates(PostType.NOTICE, now, targets, PageRequest.of(0, 1));
         if (candidates.isEmpty()) {
             return Optional.empty();
         }
+        Post notice = candidates.get(0);
         if (memberId == null) {
-            return Optional.of(toResponse(candidates.get(0)));
+            return Optional.of(toResponse(notice));
         }
-        Set<Long> readIds = Set.copyOf(postReadRepository.findReadPostIds(
-                memberId, candidates.stream().map(Post::getId).toList()));
-        return candidates.stream()
-                .filter(post -> !readIds.contains(post.getId()))
-                .findFirst()
-                .map(this::toResponse);
+        boolean alreadyRead = postReadRepository.existsByMember_IdAndPost_Id(memberId, notice.getId());
+        return alreadyRead ? Optional.empty() : Optional.of(toResponse(notice));
     }
 
-    private Optional<PostPopupResponse> pickEvent(Long memberId, LocalDateTime now, List<PostTarget> targets) {
+    private List<PostPopupResponse> pickEvents(Long memberId, LocalDateTime now, List<PostTarget> targets) {
         List<Post> candidates = postRepository.findPopupCandidates(
-                PostType.EVENT, now, targets, PageRequest.of(0, CANDIDATE_LIMIT));
+                PostType.EVENT, now, targets, PageRequest.of(0, EVENT_CANDIDATE_LIMIT));
         if (memberId == null) {
-            return candidates.stream().findFirst().map(this::toResponse);
+            return candidates.stream().map(this::toResponse).toList();
         }
         return candidates.stream()
-                .filter(post -> !eventHideRepository.isHiddenToday(memberId, post.getId()))
-                .findFirst()
-                .map(this::toResponse);
+                .filter(event -> !eventHideRepository.isHiddenToday(memberId, event.getId()))
+                .map(this::toResponse)
+                .toList();
     }
 
     private PostPopupResponse toResponse(Post post) {
