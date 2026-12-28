@@ -183,6 +183,44 @@ class PostRepositoryTest {
                         tuple(noWinner.getId(), false));
     }
 
+    @Test
+    @DisplayName("팝업 후보는 게시 중이고 팝업 대상인 글만 시작 일시 최신순으로 조회한다")
+    void findPopupCandidates_filtersAndSorts() {
+        // given
+        Post popup = savePopupNotice("팝업 공지", NOW.minusDays(1), null, PostTarget.ALL);
+        savePost(PostType.NOTICE, "팝업 아님", NOW, null);
+        savePopupNotice("종료됨", NOW.minusDays(5), NOW.minusDays(1), PostTarget.ALL);
+        savePopupNotice("예약됨", NOW.plusDays(1), null, PostTarget.ALL);
+        Post newerPopup = savePopupNotice("최신 팝업 공지", NOW.minusHours(1), null, PostTarget.ALL);
+
+        // when
+        List<Post> result = postRepository.findPopupCandidates(
+                PostType.NOTICE, NOW, List.of(PostTarget.ALL, PostTarget.IOS), PAGE);
+
+        // then
+        assertThat(result).extracting(Post::getId).containsExactly(newerPopup.getId(), popup.getId());
+    }
+
+    @Test
+    @DisplayName("요청 플랫폼과 ALL 대상의 팝업만 후보로 조회한다")
+    void findPopupCandidates_filtersByTarget() {
+        // given
+        Post all = savePopupNotice("전체 대상", NOW.minusDays(1), null, PostTarget.ALL);
+        Post ios = savePopupNotice("IOS 대상", NOW.minusDays(1), null, PostTarget.IOS);
+        savePopupNotice("ANDROID 대상", NOW.minusDays(1), null, PostTarget.ANDROID);
+
+        // when
+        List<Post> result = postRepository.findPopupCandidates(
+                PostType.NOTICE, NOW, List.of(PostTarget.ALL, PostTarget.IOS), PAGE);
+
+        // then
+        assertThat(result).extracting(Post::getId).containsExactlyInAnyOrder(all.getId(), ios.getId());
+    }
+
+    private Post savePopupNotice(String title, LocalDateTime startAt, LocalDateTime endAt, PostTarget target) {
+        return postRepository.save(Post.notice(1L, title, startAt, endAt, true, target));
+    }
+
     private List<AdminPostView> findAll(PostType type, String status, String keyword) {
         return postRepository.findAdminPosts(type, status, keyword, NOW, null, null, PAGE);
     }

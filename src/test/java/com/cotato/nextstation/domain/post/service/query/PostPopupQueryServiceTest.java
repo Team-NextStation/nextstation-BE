@@ -1,0 +1,179 @@
+package com.cotato.nextstation.domain.post.service.query;
+
+import com.cotato.nextstation.domain.member.entity.MemberStatus;
+import com.cotato.nextstation.domain.member.exception.MemberErrorCode;
+import com.cotato.nextstation.domain.member.repository.MemberRepository;
+import com.cotato.nextstation.domain.post.dto.response.PostPopupResponse;
+import com.cotato.nextstation.domain.post.entity.Post;
+import com.cotato.nextstation.domain.post.enums.PostPlatform;
+import com.cotato.nextstation.domain.post.enums.PostTarget;
+import com.cotato.nextstation.domain.post.enums.PostType;
+import com.cotato.nextstation.domain.post.repository.EventHideRepository;
+import com.cotato.nextstation.domain.post.repository.PostReadRepository;
+import com.cotato.nextstation.domain.post.repository.PostRepository;
+import com.cotato.nextstation.domain.post.repository.PostSectionRepository;
+import com.cotato.nextstation.global.exception.CustomException;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Pageable;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.verifyNoInteractions;
+
+@ExtendWith(MockitoExtension.class)
+class PostPopupQueryServiceTest {
+
+    @Mock private MemberRepository memberRepository;
+    @Mock private PostRepository postRepository;
+    @Mock private PostSectionRepository postSectionRepository;
+    @Mock private PostReadRepository postReadRepository;
+    @Mock private EventHideRepository eventHideRepository;
+    @InjectMocks private PostPopupQueryService service;
+
+    @Test
+    @DisplayName("읽지 않은 최신 공지와 숨기지 않은 최신 이벤트를 공지 먼저 순서로 반환한다")
+    void returnsNoticeThenEvent() {
+        given(memberRepository.existsByIdAndStatusNot(1L, MemberStatus.WITHDRAWN)).willReturn(true);
+        Post notice = post(PostType.NOTICE, 10L);
+        Post event = post(PostType.EVENT, 20L);
+        given(postRepository.findPopupCandidates(eq(PostType.NOTICE), any(), anyList(), any(Pageable.class)))
+                .willReturn(List.of(notice));
+        given(postRepository.findPopupCandidates(eq(PostType.EVENT), any(), anyList(), any(Pageable.class)))
+                .willReturn(List.of(event));
+        given(postReadRepository.findReadPostIds(eq(1L), anyList())).willReturn(List.of());
+        given(eventHideRepository.isHiddenToday(1L, 20L)).willReturn(false);
+
+        List<PostPopupResponse> result = service.getPopups(1L, PostPlatform.IOS);
+
+        assertThat(result).extracting(PostPopupResponse::postId).containsExactly(10L, 20L);
+    }
+
+    @Test
+    @DisplayName("이미 읽은 공지는 후보에서 제외한다")
+    void excludesReadNotice() {
+        given(memberRepository.existsByIdAndStatusNot(1L, MemberStatus.WITHDRAWN)).willReturn(true);
+        Post notice = post(PostType.NOTICE, 10L);
+        given(postRepository.findPopupCandidates(eq(PostType.NOTICE), any(), anyList(), any(Pageable.class)))
+                .willReturn(List.of(notice));
+        given(postRepository.findPopupCandidates(eq(PostType.EVENT), any(), anyList(), any(Pageable.class)))
+                .willReturn(List.of());
+        given(postReadRepository.findReadPostIds(eq(1L), anyList())).willReturn(List.of(10L));
+
+        List<PostPopupResponse> result = service.getPopups(1L, PostPlatform.IOS);
+
+        assertThat(result).isEmpty();
+    }
+
+    @Test
+    @DisplayName("오늘 숨긴 이벤트는 후보에서 제외한다")
+    void excludesHiddenEvent() {
+        given(memberRepository.existsByIdAndStatusNot(1L, MemberStatus.WITHDRAWN)).willReturn(true);
+        Post event = post(PostType.EVENT, 20L);
+        given(postRepository.findPopupCandidates(eq(PostType.NOTICE), any(), anyList(), any(Pageable.class)))
+                .willReturn(List.of());
+        given(postRepository.findPopupCandidates(eq(PostType.EVENT), any(), anyList(), any(Pageable.class)))
+                .willReturn(List.of(event));
+        given(eventHideRepository.isHiddenToday(1L, 20L)).willReturn(true);
+
+        List<PostPopupResponse> result = service.getPopups(1L, PostPlatform.IOS);
+
+        assertThat(result).isEmpty();
+    }
+
+    @Test
+    @DisplayName("후보가 없으면 빈 목록을 반환한다")
+    void noCandidates() {
+        given(memberRepository.existsByIdAndStatusNot(1L, MemberStatus.WITHDRAWN)).willReturn(true);
+        given(postRepository.findPopupCandidates(eq(PostType.NOTICE), any(), anyList(), any(Pageable.class)))
+                .willReturn(List.of());
+        given(postRepository.findPopupCandidates(eq(PostType.EVENT), any(), anyList(), any(Pageable.class)))
+                .willReturn(List.of());
+
+        assertThat(service.getPopups(1L, PostPlatform.IOS)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("존재하지 않는 회원은 조회할 수 없다")
+    void missingMember() {
+        given(memberRepository.existsByIdAndStatusNot(1L, MemberStatus.WITHDRAWN)).willReturn(false);
+
+        assertThatThrownBy(() -> service.getPopups(1L, PostPlatform.IOS))
+                .isInstanceOfSatisfying(CustomException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(MemberErrorCode.MEMBER_NOT_FOUND));
+    }
+
+    @Test
+    @DisplayName("탈퇴한 회원은 조회할 수 없다")
+    void withdrawnMember() {
+        given(memberRepository.existsByIdAndStatusNot(1L, MemberStatus.WITHDRAWN)).willReturn(false);
+
+        assertThatThrownBy(() -> service.getPopups(1L, PostPlatform.IOS))
+                .isInstanceOfSatisfying(CustomException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(MemberErrorCode.MEMBER_NOT_FOUND));
+        verifyNoInteractions(postRepository);
+    }
+
+    @Test
+    @DisplayName("후보 조회 한도 내 공지가 모두 읽음 처리면, 그보다 오래된 미확인 공지가 있어도 팝업을 띄우지 않는다")
+    void allCandidatesWithinLimitAreRead() {
+        given(memberRepository.existsByIdAndStatusNot(1L, MemberStatus.WITHDRAWN)).willReturn(true);
+        List<Post> candidates = List.of(
+                post(PostType.NOTICE, 10L), post(PostType.NOTICE, 11L), post(PostType.NOTICE, 12L),
+                post(PostType.NOTICE, 13L), post(PostType.NOTICE, 14L));
+        given(postRepository.findPopupCandidates(eq(PostType.NOTICE), any(), anyList(), any(Pageable.class)))
+                .willReturn(candidates);
+        given(postRepository.findPopupCandidates(eq(PostType.EVENT), any(), anyList(), any(Pageable.class)))
+                .willReturn(List.of());
+        given(postReadRepository.findReadPostIds(eq(1L), anyList()))
+                .willReturn(List.of(10L, 11L, 12L, 13L, 14L));
+
+        assertThat(service.getPopups(1L, PostPlatform.IOS)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("비로그인 사용자는 읽음·숨김 여부 상관없이 최신 후보를 그대로 받는다")
+    void guestSkipsReadAndHideFilters() {
+        Post notice = post(PostType.NOTICE, 10L);
+        Post event = post(PostType.EVENT, 20L);
+        given(postRepository.findPopupCandidates(eq(PostType.NOTICE), any(), anyList(), any(Pageable.class)))
+                .willReturn(List.of(notice));
+        given(postRepository.findPopupCandidates(eq(PostType.EVENT), any(), anyList(), any(Pageable.class)))
+                .willReturn(List.of(event));
+
+        List<PostPopupResponse> result = service.getPopups(null, PostPlatform.IOS);
+
+        assertThat(result).extracting(PostPopupResponse::postId).containsExactly(10L, 20L);
+    }
+
+    @Test
+    @DisplayName("비로그인 사용자는 회원 존재 여부를 확인하지 않는다")
+    void guestSkipsMemberCheck() {
+        given(postRepository.findPopupCandidates(eq(PostType.NOTICE), any(), anyList(), any(Pageable.class)))
+                .willReturn(List.of());
+        given(postRepository.findPopupCandidates(eq(PostType.EVENT), any(), anyList(), any(Pageable.class)))
+                .willReturn(List.of());
+
+        assertThat(service.getPopups(null, PostPlatform.IOS)).isEmpty();
+        verifyNoInteractions(memberRepository, postReadRepository, eventHideRepository);
+    }
+
+    private Post post(PostType type, Long id) {
+        Post post = Post.notice(99L, "title", LocalDateTime.now().minusDays(1), null, true, PostTarget.ALL);
+        ReflectionTestUtils.setField(post, "type", type);
+        ReflectionTestUtils.setField(post, "id", id);
+        return post;
+    }
+}
