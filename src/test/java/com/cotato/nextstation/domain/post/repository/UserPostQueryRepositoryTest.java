@@ -27,6 +27,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -187,10 +188,21 @@ class UserPostQueryRepositoryTest {
     void unreadDoesNotMissOlderUnreadPostBehindManyHiddenEvents() {
         Member member = member(now.minusDays(30));
         Post oldUnreadNotice = notice("old notice", now.minusDays(10), null, PostTarget.ALL);
+        List<Long> hiddenEventIds = new ArrayList<>();
         for (int i = 0; i < 5; i++) {
             Post hiddenEvent = event(now.minusDays(i + 1), now.plusDays(1), PostTarget.ALL);
+            hiddenEventIds.add(hiddenEvent.getId());
             given(eventHideRepository.isHiddenToday(member.getId(), hiddenEvent.getId())).willReturn(true);
         }
+
+        // LIMIT이 부활해도 hasUnread()만으로는 공지가 우연히 포함돼 통과할 수 있으므로,
+        // 리포지토리가 숨김 이벤트까지 포함한 전체 후보를 빠짐없이 반환하는지 직접 확인한다.
+        List<Long> candidateIds = userPostQueryRepository.findUnreadPosts(
+                        member.getId(), member.getCreatedAt(), now, List.of(PostTarget.ALL, PostTarget.IOS))
+                .stream().map(UnreadPostView::getPostId).toList();
+        List<Long> expectedIds = new ArrayList<>(hiddenEventIds);
+        expectedIds.add(oldUnreadNotice.getId());
+        assertThat(candidateIds).containsExactlyInAnyOrderElementsOf(expectedIds);
 
         assertThat(query.getUnread(member.getId(), PostPlatform.IOS).hasUnread()).isTrue();
 
