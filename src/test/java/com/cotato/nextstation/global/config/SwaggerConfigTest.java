@@ -28,6 +28,19 @@ class SwaggerConfigTest {
                 .allSatisfy(requirement -> assertThat(requirement).containsKey("accessTokenAuth"));
     }
 
+    @Test
+    @DisplayName("홈 진입 팝업 조회와 홈 미확인 소식 조회는 Swagger에 accessToken 선택 인증으로 표시한다")
+    void optionalAccessTokenCustomizer_appliesToPopupsAndUnread() {
+        OpenAPI openApi = new OpenAPI().paths(new Paths()
+                .addPathItem("/api/v1/posts/popups", new PathItem().get(requiredAccessTokenOperation()))
+                .addPathItem("/api/v1/posts/unread", new PathItem().get(requiredAccessTokenOperation())));
+
+        new SwaggerConfig().optionalAccessTokenCustomizer().customise(openApi);
+
+        assertOptionalAccessToken(openApi.getPaths().get("/api/v1/posts/popups").getGet());
+        assertOptionalAccessToken(openApi.getPaths().get("/api/v1/posts/unread").getGet());
+    }
+
     private Operation requiredAccessTokenOperation() {
         return new Operation().addSecurityItem(
                 new io.swagger.v3.oas.models.security.SecurityRequirement()

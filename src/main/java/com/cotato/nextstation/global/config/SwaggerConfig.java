@@ -58,7 +58,9 @@ public class SwaggerConfig {
             "/api/v1/explore/concept-tours",
             "/api/v1/explore/concept-tours/{conceptTourId}/courses",
             "/api/v1/journals/{journalId}",
-            "/api/v1/places/{placeId}"
+            "/api/v1/places/{placeId}",
+            "/api/v1/posts/popups",
+            "/api/v1/posts/unread"
     );
 
     /**
