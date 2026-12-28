@@ -20,6 +20,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.LocalDateTime;
@@ -31,6 +32,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 @ExtendWith(MockitoExtension.class)
@@ -53,7 +56,7 @@ class PostPopupQueryServiceTest {
                 .willReturn(List.of(notice));
         given(postRepository.findPopupCandidates(eq(PostType.EVENT), any(), anyList(), any(Pageable.class)))
                 .willReturn(List.of(event));
-        given(postReadRepository.findReadPostIds(eq(1L), anyList())).willReturn(List.of());
+        given(postReadRepository.existsByMember_IdAndPost_Id(1L, 10L)).willReturn(false);
         given(eventHideRepository.isHiddenToday(1L, 20L)).willReturn(false);
 
         List<PostPopupResponse> result = service.getPopups(1L, PostPlatform.IOS);
@@ -62,35 +65,87 @@ class PostPopupQueryServiceTest {
     }
 
     @Test
-    @DisplayName("이미 읽은 공지는 후보에서 제외한다")
-    void excludesReadNotice() {
+    @DisplayName("이미 읽은 최신 공지는 그보다 오래된 공지로 대체하지 않고 아예 반환하지 않는다")
+    void excludesReadNoticeWithoutFallingBackToOlderOne() {
         given(memberRepository.existsByIdAndStatusNot(1L, MemberStatus.WITHDRAWN)).willReturn(true);
         Post notice = post(PostType.NOTICE, 10L);
         given(postRepository.findPopupCandidates(eq(PostType.NOTICE), any(), anyList(), any(Pageable.class)))
                 .willReturn(List.of(notice));
         given(postRepository.findPopupCandidates(eq(PostType.EVENT), any(), anyList(), any(Pageable.class)))
                 .willReturn(List.of());
-        given(postReadRepository.findReadPostIds(eq(1L), anyList())).willReturn(List.of(10L));
+        given(postReadRepository.existsByMember_IdAndPost_Id(1L, 10L)).willReturn(true);
 
         List<PostPopupResponse> result = service.getPopups(1L, PostPlatform.IOS);
 
         assertThat(result).isEmpty();
+        verify(postRepository, times(1)).findPopupCandidates(eq(PostType.NOTICE), any(), anyList(), any(Pageable.class));
     }
 
     @Test
-    @DisplayName("오늘 숨긴 이벤트는 후보에서 제외한다")
-    void excludesHiddenEvent() {
+    @DisplayName("둘 다 숨기지 않았으면 최신 이벤트 2건을 전부 최신순으로 반환한다")
+    void returnsBothEventsWhenNeitherIsHiddenToday() {
         given(memberRepository.existsByIdAndStatusNot(1L, MemberStatus.WITHDRAWN)).willReturn(true);
-        Post event = post(PostType.EVENT, 20L);
+        Post newer = post(PostType.EVENT, 21L);
+        Post older = post(PostType.EVENT, 20L);
         given(postRepository.findPopupCandidates(eq(PostType.NOTICE), any(), anyList(), any(Pageable.class)))
                 .willReturn(List.of());
         given(postRepository.findPopupCandidates(eq(PostType.EVENT), any(), anyList(), any(Pageable.class)))
-                .willReturn(List.of(event));
-        given(eventHideRepository.isHiddenToday(1L, 20L)).willReturn(true);
+                .willReturn(List.of(newer, older));
+        given(eventHideRepository.isHiddenToday(1L, 21L)).willReturn(false);
+        given(eventHideRepository.isHiddenToday(1L, 20L)).willReturn(false);
 
         List<PostPopupResponse> result = service.getPopups(1L, PostPlatform.IOS);
 
-        assertThat(result).isEmpty();
+        assertThat(result).extracting(PostPopupResponse::postId).containsExactly(21L, 20L);
+    }
+
+    @Test
+    @DisplayName("최신 이벤트를 오늘 숨겨도, 동시에 진행 중인 다른 이벤트는 가려지지 않는다")
+    void doesNotHideOtherEventWhenOnlyNewestIsHiddenToday() {
+        given(memberRepository.existsByIdAndStatusNot(1L, MemberStatus.WITHDRAWN)).willReturn(true);
+        Post newer = post(PostType.EVENT, 21L);
+        Post older = post(PostType.EVENT, 20L);
+        given(postRepository.findPopupCandidates(eq(PostType.NOTICE), any(), anyList(), any(Pageable.class)))
+                .willReturn(List.of());
+        given(postRepository.findPopupCandidates(eq(PostType.EVENT), any(), anyList(), any(Pageable.class)))
+                .willReturn(List.of(newer, older));
+        given(eventHideRepository.isHiddenToday(1L, 21L)).willReturn(true);
+        given(eventHideRepository.isHiddenToday(1L, 20L)).willReturn(false);
+
+        List<PostPopupResponse> result = service.getPopups(1L, PostPlatform.IOS);
+
+        assertThat(result).extracting(PostPopupResponse::postId).containsExactly(20L);
+    }
+
+    @Test
+    @DisplayName("이벤트 후보 2건을 전부 오늘 숨기면 이벤트는 하나도 반환하지 않는다")
+    void excludesAllEventsWhenBothHiddenToday() {
+        given(memberRepository.existsByIdAndStatusNot(1L, MemberStatus.WITHDRAWN)).willReturn(true);
+        Post newer = post(PostType.EVENT, 21L);
+        Post older = post(PostType.EVENT, 20L);
+        given(postRepository.findPopupCandidates(eq(PostType.NOTICE), any(), anyList(), any(Pageable.class)))
+                .willReturn(List.of());
+        given(postRepository.findPopupCandidates(eq(PostType.EVENT), any(), anyList(), any(Pageable.class)))
+                .willReturn(List.of(newer, older));
+        given(eventHideRepository.isHiddenToday(1L, 21L)).willReturn(true);
+        given(eventHideRepository.isHiddenToday(1L, 20L)).willReturn(true);
+
+        assertThat(service.getPopups(1L, PostPlatform.IOS)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("공지는 최신 1건, 이벤트는 최신 2건까지만 조회한다")
+    void noticeQueriesOnlyOne_eventQueriesTopTwo() {
+        given(memberRepository.existsByIdAndStatusNot(1L, MemberStatus.WITHDRAWN)).willReturn(true);
+        given(postRepository.findPopupCandidates(eq(PostType.NOTICE), any(), anyList(), eq(PageRequest.of(0, 1))))
+                .willReturn(List.of());
+        given(postRepository.findPopupCandidates(eq(PostType.EVENT), any(), anyList(), eq(PageRequest.of(0, 2))))
+                .willReturn(List.of());
+
+        service.getPopups(1L, PostPlatform.IOS);
+
+        verify(postRepository).findPopupCandidates(eq(PostType.NOTICE), any(), anyList(), eq(PageRequest.of(0, 1)));
+        verify(postRepository).findPopupCandidates(eq(PostType.EVENT), any(), anyList(), eq(PageRequest.of(0, 2)));
     }
 
     @Test
@@ -124,23 +179,6 @@ class PostPopupQueryServiceTest {
                 .isInstanceOfSatisfying(CustomException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(MemberErrorCode.MEMBER_NOT_FOUND));
         verifyNoInteractions(postRepository);
-    }
-
-    @Test
-    @DisplayName("후보 조회 한도 내 공지가 모두 읽음 처리면, 그보다 오래된 미확인 공지가 있어도 팝업을 띄우지 않는다")
-    void allCandidatesWithinLimitAreRead() {
-        given(memberRepository.existsByIdAndStatusNot(1L, MemberStatus.WITHDRAWN)).willReturn(true);
-        List<Post> candidates = List.of(
-                post(PostType.NOTICE, 10L), post(PostType.NOTICE, 11L), post(PostType.NOTICE, 12L),
-                post(PostType.NOTICE, 13L), post(PostType.NOTICE, 14L));
-        given(postRepository.findPopupCandidates(eq(PostType.NOTICE), any(), anyList(), any(Pageable.class)))
-                .willReturn(candidates);
-        given(postRepository.findPopupCandidates(eq(PostType.EVENT), any(), anyList(), any(Pageable.class)))
-                .willReturn(List.of());
-        given(postReadRepository.findReadPostIds(eq(1L), anyList()))
-                .willReturn(List.of(10L, 11L, 12L, 13L, 14L));
-
-        assertThat(service.getPopups(1L, PostPlatform.IOS)).isEmpty();
     }
 
     @Test
