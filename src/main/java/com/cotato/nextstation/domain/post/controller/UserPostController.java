@@ -34,7 +34,7 @@ public class UserPostController {
 
     @Operation(summary = "홈 미확인 소식 존재 여부 조회",
             description = "현재 플랫폼에서 조회 가능한 미확인 소식이 하나 이상 있으면 true를 반환한다. "
-                    + "가입 이전 소식 및 게시 종료된 공지는 읽음으로 간주하고 조회만으로 읽음 상태는 변경하지 않는다.")
+                    + "가입 이전 소식(진행 중인 이벤트 제외) 및 게시 종료된 공지는 읽음으로 간주하고 조회만으로 읽음 상태는 변경하지 않는다.")
     @SecurityRequirement(name = "accessTokenAuth")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "조회 성공"),

@@ -75,6 +75,28 @@ class UserPostQueryRepositoryTest {
     }
 
     @Test
+    void unreadIncludesActiveEventBeforeSignupUntilReadOnItsTargetPlatform() {
+        Member member = member(now.minusDays(5));
+        Post active = event(now.minusDays(8), now.plusDays(2), PostTarget.ANDROID);
+        Post ended = event(now.minusDays(10), now.minusDays(8), PostTarget.ALL);
+        notice("before signup", now.minusDays(9), null, PostTarget.ALL);
+        winner(ended, now.minusDays(7));
+
+        assertThat(query.getUnread(member.getId(), PostPlatform.IOS).hasUnread()).isFalse();
+        assertThat(query.getUnread(member.getId(), PostPlatform.ANDROID).hasUnread()).isTrue();
+        assertThat(query.getPost(member.getId(), active.getId(), PostPlatform.ANDROID).isRead()).isFalse();
+        assertThat(query.getPost(member.getId(), ended.getId(), PostPlatform.ANDROID).isRead()).isTrue();
+        assertUnreadMatchesList(member, PostPlatform.IOS);
+        assertUnreadMatchesList(member, PostPlatform.ANDROID);
+        assertThat(reads.count()).isZero();
+
+        command.markAsRead(member.getId(), active.getId(), PostPlatform.ANDROID);
+        assertThat(query.getPost(member.getId(), active.getId(), PostPlatform.ANDROID).isRead()).isTrue();
+        assertThat(query.getUnread(member.getId(), PostPlatform.ANDROID).hasUnread()).isFalse();
+        assertUnreadMatchesList(member, PostPlatform.ANDROID);
+    }
+
+    @Test
     void unreadChangesOnlyAfterAllVisibleUnreadPostsAreReadAndIsMemberSpecific() {
         Member member = member(now.minusDays(30));
         Member other = member(now.minusDays(30));
@@ -127,15 +149,18 @@ class UserPostQueryRepositoryTest {
         Post atExpiry = notice("at expiry", now.minusDays(2), now, PostTarget.ALL);
         Post atPublication = notice("at publication", now, null, PostTarget.ALL);
         Post endedEvent = event(now.minusDays(3), now, PostTarget.ALL);
+        Post oldActiveEvent = event(joinedAt.minusDays(1), now.plusDays(1), PostTarget.ALL);
+        Post oldEndedEvent = event(joinedAt.minusDays(2), now, PostTarget.ALL);
 
         List<Long> unread = userPostQueryRepository.findUnreadPostIds(member.getId(), joinedAt, now,
                 List.of(PostTarget.ALL, PostTarget.IOS), PageRequest.of(0, 10));
-        List<Long> expected = List.of(atSignup, atExpiry, atPublication, endedEvent).stream()
+        List<Long> expected = List.of(atSignup, atExpiry, atPublication, endedEvent, oldActiveEvent, oldEndedEvent).stream()
                 .filter(p -> !PostReadPolicy.isRead(p.getId(), p.getType(), p.getStartAt(), p.getEndAt(),
                         joinedAt, now, Set.of()))
                 .map(Post::getId).toList();
         assertThat(unread).containsExactlyInAnyOrderElementsOf(expected);
-        assertThat(unread).containsExactlyInAnyOrder(atSignup.getId(), atPublication.getId(), endedEvent.getId());
+        assertThat(unread).containsExactlyInAnyOrder(atSignup.getId(), atPublication.getId(), endedEvent.getId(),
+                oldActiveEvent.getId());
         assertThat(userPostQueryRepository.findUnreadPostIds(member.getId(), joinedAt, now,
                 List.of(PostTarget.ALL, PostTarget.IOS), PageRequest.of(0, 1))).hasSize(1);
     }

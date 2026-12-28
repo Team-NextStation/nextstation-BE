@@ -52,7 +52,9 @@ public interface UserPostQueryRepository extends Repository<Post, Long> {
 
     // PostReadPolicy.isRead의 반대 조건을 DB에서 평가하고, 조회에 필요한 ID만 최대 한 건 가져온다.
     @Query("SELECT p.id " + VISIBLE + """
-              AND p.startAt >= :joinedAt
+              AND (p.startAt >= :joinedAt
+                   OR (p.type = com.cotato.nextstation.domain.post.enums.PostType.EVENT
+                       AND (p.endAt IS NULL OR p.endAt > :now)))
               AND (p.type <> com.cotato.nextstation.domain.post.enums.PostType.NOTICE
                    OR p.endAt IS NULL OR p.endAt > :now)
               AND NOT EXISTS (
