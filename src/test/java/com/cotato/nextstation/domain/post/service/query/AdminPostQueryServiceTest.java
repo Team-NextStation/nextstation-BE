@@ -24,6 +24,8 @@ import com.cotato.nextstation.global.util.CursorData;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -42,6 +44,8 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 @ExtendWith(MockitoExtension.class)
@@ -50,6 +54,7 @@ class AdminPostQueryServiceTest {
     private static final Long ADMIN_ID = 1L;
     private static final Long AUTHOR_ID = 2L;
     private static final Long POST_ID = 10L;
+    private static final Long WINNER_ID = 11L;
     private static final LocalDateTime START_AT = LocalDateTime.now().minusDays(1);
     private static final LocalDateTime END_AT = LocalDateTime.now().plusDays(1);
 
@@ -91,7 +96,8 @@ class AdminPostQueryServiceTest {
         assertThat(response).isEqualTo(new AdminPostDetailResponse(
                 POST_ID, PostType.NOTICE, PostStatus.PUBLISHED, "제목",
                 List.of(new PostSectionResponse("소제목", "첫 번째 본문"), new PostSectionResponse(null, "두 번째 본문")),
-                PostTarget.IOS, START_AT, END_AT, true, null, null, null, null, "환승이"));
+                PostTarget.IOS, START_AT, END_AT, true, null, null, null, null, "환승이", null));
+        verify(postRepository, never()).findByEventId(any());
     }
 
     @Test
@@ -114,6 +120,32 @@ class AdminPostQueryServiceTest {
         assertThat(response.actionType()).isEqualTo(ActionType.EXTERNAL_LINK);
         assertThat(response.actionLabel()).isEqualTo("참여하기");
         assertThat(response.actionUrl()).isEqualTo("https://example.com/form");
+        assertThat(response.winner()).isNull();
+    }
+
+    @ParameterizedTest(name = "발표 일시가 현재 기준 {0}일")
+    @ValueSource(longs = {-1, 1})
+    @DisplayName("당첨자 발표가 등록된 이벤트를 조회하면 공개된 발표와 예약 발표 모두 발표 내용을 반환한다")
+    void getPostDetail_eventWithWinner(long daysFromNow) {
+        // given
+        LocalDateTime announceAt = LocalDateTime.now().plusDays(daysFromNow);
+        Post event = post(PostType.EVENT);
+        Post winner = Post.winner(AUTHOR_ID, POST_ID, "당첨자 발표", announceAt, announceAt, PostTarget.IOS);
+        ReflectionTestUtils.setField(winner, "id", WINNER_ID);
+        given(postRepository.findById(POST_ID)).willReturn(Optional.of(event));
+        given(postRepository.findByEventId(POST_ID)).willReturn(Optional.of(winner));
+        given(postSectionRepository.findAllByPostIdOrderByDisplayOrderAsc(POST_ID))
+                .willReturn(List.of(section(event, null, "이벤트 본문", 0)));
+        given(postSectionRepository.findAllByPostIdOrderByDisplayOrderAsc(WINNER_ID))
+                .willReturn(List.of(section(winner, null, "당첨을 축하드려요!", 0)));
+
+        // when
+        AdminPostDetailResponse response = adminPostQueryService.getPostDetail(ADMIN_ID, POST_ID);
+
+        // then
+        assertThat(response.sections()).containsExactly(new PostSectionResponse(null, "이벤트 본문"));
+        assertThat(response.winner())
+                .isEqualTo(new AdminPostDetailResponse.Winner("당첨자 발표", "당첨을 축하드려요!", announceAt));
     }
 
     @Test

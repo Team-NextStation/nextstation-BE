@@ -52,6 +52,23 @@ public record AdminPostDetailResponse(
         String actionUrl,
 
         @Schema(description = "작성자 닉네임. 작성자가 탈퇴해 회원 정보가 삭제됐으면 null", example = "환승이")
-        String authorNickname
+        String authorNickname,
+
+        @Schema(description = "당첨자 발표. 발표 일시 전인 예약 발표도 포함하며, 공지이거나 등록된 발표가 없으면 null")
+        Winner winner
 ) {
+
+    @Schema(name = "AdminPostWinner", description = "이벤트에 등록된 당첨자 발표")
+    public record Winner(
+
+            @Schema(description = "발표 제목", example = "당첨자 발표")
+            String title,
+
+            @Schema(description = "발표 본문", example = "당첨을 축하드려요! 여행토끼 · 환승고양이 · 겨울산책")
+            String content,
+
+            @Schema(description = "발표 일시. 현재보다 이후면 아직 사용자에게 공개되지 않은 예약 발표다", example = "2027-01-20T10:00:00")
+            LocalDateTime startAt
+    ) {
+    }
 }

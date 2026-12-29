@@ -17,7 +17,8 @@ import java.util.List;
 public class AdminPostConverter {
 
     public AdminPostDetailResponse toDetailResponse(Post post, List<PostSection> sections,
-                                                    String authorNickname, LocalDateTime now) {
+                                                    String authorNickname, AdminPostDetailResponse.Winner winner,
+                                                    LocalDateTime now) {
         return new AdminPostDetailResponse(
                 post.getId(),
                 post.getType(),
@@ -34,8 +35,15 @@ public class AdminPostConverter {
                 post.getActionType(),
                 post.getActionLabel(),
                 post.getActionUrl(),
-                authorNickname
+                authorNickname,
+                winner
         );
+    }
+
+    // 발표 본문은 항상 항목 1개로 저장된다 (AdminWinnerCommandService).
+    public AdminPostDetailResponse.Winner toWinner(Post winner, List<PostSection> sections) {
+        return new AdminPostDetailResponse.Winner(
+                winner.getTitle(), sections.get(0).getContent(), winner.getStartAt());
     }
 
     public AdminPostListResponse toListResponse(List<AdminPostView> posts, LocalDateTime now,

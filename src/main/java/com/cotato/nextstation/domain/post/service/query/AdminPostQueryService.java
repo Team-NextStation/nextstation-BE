@@ -59,7 +59,19 @@ public class AdminPostQueryService {
                 .map(Member::getNickname)
                 .orElse(null);
 
-        return adminPostConverter.toDetailResponse(post, sections, authorNickname, LocalDateTime.now());
+        return adminPostConverter.toDetailResponse(
+                post, sections, authorNickname, findWinner(post), LocalDateTime.now());
+    }
+
+    // 발표 수정 화면의 기존 값으로도 쓰이므로 발표 일시 전인 예약 발표도 함께 반환한다.
+    private AdminPostDetailResponse.Winner findWinner(Post post) {
+        if (post.getType() != PostType.EVENT) {
+            return null;
+        }
+        return postRepository.findByEventId(post.getId())
+                .map(winner -> adminPostConverter.toWinner(
+                        winner, postSectionRepository.findAllByPostIdOrderByDisplayOrderAsc(winner.getId())))
+                .orElse(null);
     }
 
     public AdminPostListResponse getPosts(Long memberId, PostType type, PostStatus status, String keyword,
