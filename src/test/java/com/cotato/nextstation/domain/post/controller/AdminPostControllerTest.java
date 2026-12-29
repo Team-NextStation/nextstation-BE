@@ -137,7 +137,7 @@ class AdminPostControllerTest {
         given(adminPostQueryService.getPostDetail(1L, 10L)).willReturn(new AdminPostDetailResponse(
                 10L, PostType.NOTICE, PostStatus.PUBLISHED, "1월 업데이트",
                 List.of(new PostSectionResponse("소제목", "본문")), PostTarget.ALL,
-                LocalDateTime.of(2027, 1, 5, 10, 0), null, true, null, null, null, null, "환승이"));
+                LocalDateTime.of(2027, 1, 5, 10, 0), null, true, null, null, null, null, "환승이", null));
 
         mockMvc.perform(get("/api/v1/admin/posts/10")
                         .header("Authorization", "Bearer " + TOKEN))
@@ -149,7 +149,26 @@ class AdminPostControllerTest {
                 .andExpect(jsonPath("$.data.startAt").value("2027-01-05T10:00:00"))
                 .andExpect(jsonPath("$.data.endAt").value(nullValue()))
                 .andExpect(jsonPath("$.data.isPopup").value(true))
-                .andExpect(jsonPath("$.data.authorNickname").value("환승이"));
+                .andExpect(jsonPath("$.data.authorNickname").value("환승이"))
+                .andExpect(jsonPath("$.data.winner").value(nullValue()));
+    }
+
+    @Test
+    @DisplayName("당첨자 발표가 등록된 이벤트면 발표 내용을 함께 반환한다")
+    void getPostDetail_withWinner() throws Exception {
+        given(adminPostQueryService.getPostDetail(1L, 10L)).willReturn(new AdminPostDetailResponse(
+                10L, PostType.EVENT, PostStatus.ENDED, "추첨 이벤트",
+                List.of(new PostSectionResponse(null, "본문")), PostTarget.ALL,
+                LocalDateTime.of(2027, 1, 1, 9, 0), LocalDateTime.of(2027, 1, 14, 23, 59), false,
+                "https://example.com/event.png", null, null, null, "환승이",
+                new AdminPostDetailResponse.Winner("당첨자 발표", "당첨을 축하드려요!", LocalDateTime.of(2027, 1, 20, 10, 0))));
+
+        mockMvc.perform(get("/api/v1/admin/posts/10")
+                        .header("Authorization", "Bearer " + TOKEN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.winner.title").value("당첨자 발표"))
+                .andExpect(jsonPath("$.data.winner.content").value("당첨을 축하드려요!"))
+                .andExpect(jsonPath("$.data.winner.startAt").value("2027-01-20T10:00:00"));
     }
 
     @Test
