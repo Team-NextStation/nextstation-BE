@@ -11,26 +11,30 @@ import com.cotato.nextstation.domain.post.enums.PostPlatform;
 import com.cotato.nextstation.domain.post.enums.PostStatus;
 import com.cotato.nextstation.domain.post.enums.PostTarget;
 import com.cotato.nextstation.domain.post.enums.PostType;
+import com.cotato.nextstation.domain.post.repository.UserPostQueryRepository.UnreadPostView;
 import com.cotato.nextstation.domain.post.service.command.PostReadCommandService;
 import com.cotato.nextstation.domain.post.service.query.UserPostQueryService;
 import com.cotato.nextstation.domain.post.service.query.PostReadPolicy;
 import com.cotato.nextstation.global.exception.CustomException;
 import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.context.annotation.Import;
-import org.springframework.data.domain.PageRequest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.BDDMockito.given;
 
 @DataJpaTest(properties = {
         "spring.jpa.database-platform=org.hibernate.dialect.H2Dialect",
@@ -50,6 +54,7 @@ class UserPostQueryRepositoryTest {
     @Autowired private UserPostQueryRepository userPostQueryRepository;
     @Autowired private PostReadCommandService command;
     @Autowired private EntityManager entityManager;
+    @MockitoBean private EventHideRepository eventHideRepository;
 
     private final LocalDateTime now = LocalDateTime.now().withNano(0);
 
@@ -152,8 +157,9 @@ class UserPostQueryRepositoryTest {
         Post oldActiveEvent = event(joinedAt.minusDays(1), now.plusDays(1), PostTarget.ALL);
         Post oldEndedEvent = event(joinedAt.minusDays(2), now, PostTarget.ALL);
 
-        List<Long> unread = userPostQueryRepository.findUnreadPostIds(member.getId(), joinedAt, now,
-                List.of(PostTarget.ALL, PostTarget.IOS), PageRequest.of(0, 10));
+        List<Long> unread = userPostQueryRepository.findUnreadPosts(member.getId(), joinedAt, now,
+                List.of(PostTarget.ALL, PostTarget.IOS))
+                .stream().map(UnreadPostView::getPostId).toList();
         List<Long> expected = List.of(atSignup, atExpiry, atPublication, endedEvent, oldActiveEvent, oldEndedEvent).stream()
                 .filter(p -> !PostReadPolicy.isRead(p.getId(), p.getType(), p.getStartAt(), p.getEndAt(),
                         joinedAt, now, Set.of()))
@@ -161,8 +167,47 @@ class UserPostQueryRepositoryTest {
         assertThat(unread).containsExactlyInAnyOrderElementsOf(expected);
         assertThat(unread).containsExactlyInAnyOrder(atSignup.getId(), atPublication.getId(), endedEvent.getId(),
                 oldActiveEvent.getId());
-        assertThat(userPostQueryRepository.findUnreadPostIds(member.getId(), joinedAt, now,
-                List.of(PostTarget.ALL, PostTarget.IOS), PageRequest.of(0, 1))).hasSize(1);
+    }
+
+    @Test
+    void unreadExcludesEventHiddenTodayButNotOtherUnreadPosts() {
+        Member member = member(now.minusDays(5));
+        Post activeEvent = event(now.minusDays(1), now.plusDays(1), PostTarget.ALL);
+        given(eventHideRepository.isHiddenToday(member.getId(), activeEvent.getId())).willReturn(true);
+
+        assertThat(query.getUnread(member.getId(), PostPlatform.IOS).hasUnread()).isFalse();
+
+        Post notice = notice("notice", now.minusDays(1), null, PostTarget.ALL);
+        assertThat(query.getUnread(member.getId(), PostPlatform.IOS).hasUnread()).isTrue();
+        command.markAsRead(member.getId(), notice.getId(), PostPlatform.IOS);
+        assertThat(query.getUnread(member.getId(), PostPlatform.IOS).hasUnread()).isFalse();
+    }
+
+    @Test
+    @DisplayName("최신 이벤트들이 전부 오늘 숨김이어도, 그보다 오래된 미확인 공지를 놓치지 않는다")
+    void unreadDoesNotMissOlderUnreadPostBehindManyHiddenEvents() {
+        Member member = member(now.minusDays(30));
+        Post oldUnreadNotice = notice("old notice", now.minusDays(10), null, PostTarget.ALL);
+        List<Long> hiddenEventIds = new ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            Post hiddenEvent = event(now.minusDays(i + 1), now.plusDays(1), PostTarget.ALL);
+            hiddenEventIds.add(hiddenEvent.getId());
+            given(eventHideRepository.isHiddenToday(member.getId(), hiddenEvent.getId())).willReturn(true);
+        }
+
+        // LIMIT이 부활해도 hasUnread()만으로는 공지가 우연히 포함돼 통과할 수 있으므로,
+        // 리포지토리가 숨김 이벤트까지 포함한 전체 후보를 빠짐없이 반환하는지 직접 확인한다.
+        List<Long> candidateIds = userPostQueryRepository.findUnreadPosts(
+                        member.getId(), member.getCreatedAt(), now, List.of(PostTarget.ALL, PostTarget.IOS))
+                .stream().map(UnreadPostView::getPostId).toList();
+        List<Long> expectedIds = new ArrayList<>(hiddenEventIds);
+        expectedIds.add(oldUnreadNotice.getId());
+        assertThat(candidateIds).containsExactlyInAnyOrderElementsOf(expectedIds);
+
+        assertThat(query.getUnread(member.getId(), PostPlatform.IOS).hasUnread()).isTrue();
+
+        command.markAsRead(member.getId(), oldUnreadNotice.getId(), PostPlatform.IOS);
+        assertThat(query.getUnread(member.getId(), PostPlatform.IOS).hasUnread()).isFalse();
     }
 
     @Test

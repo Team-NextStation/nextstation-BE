@@ -13,9 +13,11 @@ import com.cotato.nextstation.domain.post.enums.PostPlatform;
 import com.cotato.nextstation.domain.post.enums.PostTarget;
 import com.cotato.nextstation.domain.post.enums.PostType;
 import com.cotato.nextstation.domain.post.exception.PostErrorCode;
+import com.cotato.nextstation.domain.post.repository.EventHideRepository;
 import com.cotato.nextstation.domain.post.repository.PostReadRepository;
 import com.cotato.nextstation.domain.post.repository.UserPostListView;
 import com.cotato.nextstation.domain.post.repository.UserPostQueryRepository;
+import com.cotato.nextstation.domain.post.repository.UserPostQueryRepository.UnreadPostView;
 import com.cotato.nextstation.global.exception.CustomException;
 import com.cotato.nextstation.global.exception.error.GlobalErrorCode;
 import com.cotato.nextstation.global.util.CursorData;
@@ -41,13 +43,16 @@ public class UserPostQueryService {
     private final MemberRepository memberRepository;
     private final UserPostQueryRepository userPostQueryRepository;
     private final PostReadRepository postReadRepository;
+    private final EventHideRepository eventHideRepository;
     private final UserPostConverter userPostConverter;
 
     public UserPostUnreadResponse getUnread(Long memberId, PostPlatform platform) {
         Member member = findMember(memberId);
         LocalDateTime now = LocalDateTime.now();
-        boolean hasUnread = !userPostQueryRepository.findUnreadPostIds(member.getId(), member.getCreatedAt(),
-                now, targets(platform), PageRequest.of(0, 1)).isEmpty();
+        List<UnreadPostView> candidates = userPostQueryRepository.findUnreadPosts(member.getId(),
+                member.getCreatedAt(), now, targets(platform));
+        boolean hasUnread = candidates.stream().anyMatch(post -> post.getType() != PostType.EVENT
+                || !eventHideRepository.isHiddenToday(memberId, post.getPostId()));
         return new UserPostUnreadResponse(hasUnread);
     }
 

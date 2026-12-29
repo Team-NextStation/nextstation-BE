@@ -11,10 +11,29 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
 public interface PostRepository extends JpaRepository<Post, Long> {
+
+    /**
+     * 홈 진입 팝업 후보. 게시 중(PUBLISHED)이고 isPopup=true인 글을 최신 게시 순으로 가져온다.
+     * <p>
+     * 읽음(공지)·오늘 숨김(이벤트) 여부는 회원별로 달라 쿼리에서 거르지 않고 호출부가 가져온 뒤 확인한다.
+     * 공지는 최신 1건만 받아 그 1건이 읽음이면 더 오래된 글로 대체하지 않고, 이벤트는 서로 다른 캠페인이
+     * 동시에 진행될 수 있어 최신 2건을 받아 숨기지 않은 것을 전부 보여준다 (자세한 이유는
+     * {@link com.cotato.nextstation.domain.post.service.query.PostPopupQueryService} 참고).
+     */
+    @Query("SELECT p FROM Post p " +
+            "WHERE p.type = :type AND p.isPopup = true " +
+            "AND p.startAt <= :now AND (p.endAt IS NULL OR p.endAt > :now) " +
+            "AND p.target IN :targets " +
+            "ORDER BY p.startAt DESC, p.id DESC")
+    List<Post> findPopupCandidates(@Param("type") PostType type,
+                                   @Param("now") LocalDateTime now,
+                                   @Param("targets") Collection<PostTarget> targets,
+                                   Pageable pageable);
 
     // 게시글 삭제/수정과 읽음 기록 생성을 동기화하되 다른 회원의 읽음은 허용한다.
     @Lock(LockModeType.PESSIMISTIC_READ)

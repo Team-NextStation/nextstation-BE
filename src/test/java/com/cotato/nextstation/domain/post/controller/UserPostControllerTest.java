@@ -1,5 +1,6 @@
 package com.cotato.nextstation.domain.post.controller;
 
+import com.cotato.nextstation.domain.post.dto.response.PostPopupResponse;
 import com.cotato.nextstation.domain.post.dto.response.UserPostDetailResponse;
 import com.cotato.nextstation.domain.post.dto.response.UserPostListResponse;
 import com.cotato.nextstation.domain.post.dto.response.UserPostUnreadResponse;
@@ -8,6 +9,7 @@ import com.cotato.nextstation.domain.post.enums.PostPlatform;
 import com.cotato.nextstation.domain.post.enums.PostStatus;
 import com.cotato.nextstation.domain.post.enums.PostType;
 import com.cotato.nextstation.domain.post.exception.PostErrorCode;
+import com.cotato.nextstation.domain.post.service.query.PostPopupQueryService;
 import com.cotato.nextstation.domain.post.service.query.UserPostQueryService;
 import com.cotato.nextstation.global.exception.CustomException;
 import com.cotato.nextstation.global.exception.GlobalExceptionHandler;
@@ -41,7 +43,40 @@ class UserPostControllerTest {
 
     @Autowired private MockMvc mockMvc;
     @MockitoBean private UserPostQueryService service;
+    @MockitoBean private PostPopupQueryService postPopupQueryService;
     @MockitoBean private JwtProvider jwtProvider;
+
+    @Test
+    void getPopups_returnsList() throws Exception {
+        authenticate();
+        given(postPopupQueryService.getPopups(1L, PostPlatform.IOS)).willReturn(List.of(
+                new PostPopupResponse(10L, PostType.NOTICE, "notice", List.of(), null, null, null, null)));
+
+        mockMvc.perform(get("/api/v1/posts/popups").param("platform", "IOS")
+                        .header("Authorization", "Bearer token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].postId").value(10))
+                .andExpect(jsonPath("$.data[0].type").value("NOTICE"));
+    }
+
+    @Test
+    void getPopups_guestIsAllowedAndPassesNullMemberId() throws Exception {
+        given(postPopupQueryService.getPopups(null, PostPlatform.IOS)).willReturn(List.of(
+                new PostPopupResponse(10L, PostType.NOTICE, "notice", List.of(), null, null, null, null)));
+
+        mockMvc.perform(get("/api/v1/posts/popups").param("platform", "IOS"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].postId").value(10));
+    }
+
+    @Test
+    void getPopups_invalidPlatform() throws Exception {
+        authenticate();
+        mockMvc.perform(get("/api/v1/posts/popups").param("platform", "ALL")
+                        .header("Authorization", "Bearer token"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(postPopupQueryService);
+    }
 
     @Test
     void returnsUnreadIndicatorForAuthenticatedMemberAndPlatform() throws Exception {
