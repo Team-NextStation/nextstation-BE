@@ -52,6 +52,18 @@ services:
       DISCORD_MODERATION_WEBHOOK_URL: ${DISCORD_MODERATION_WEBHOOK_URL}
       REPORT_CRON_DAILY: ${REPORT_CRON_DAILY:-0 0 9 * * *}
       REPORT_CRON_WEEKLY: ${REPORT_CRON_WEEKLY:-0 10 9 * * MON}
+
+      # 로그 파일 전체 용량 상한
+      LOG_TOTAL_SIZE_CAP: ${LOG_TOTAL_SIZE_CAP:-100MB}
+    volumes:
+      # 컨테이너를 다시 생성해도 로그가 남도록 호스트에 저장한다.
+      - ${LOG_DIR:-/var/log/nextstation/prod}:/app/logs
+    # 기본 json-file 드라이버는 용량 제한이 없어 상한을 지정한다.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     depends_on:
       redis:
         condition: service_healthy
